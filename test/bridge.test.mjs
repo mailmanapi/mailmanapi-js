@@ -91,3 +91,14 @@ test("bridge: Bearer from MAILMANAPI_KEY, bad stdin line, HTTP error with no JSO
 test("parseSse joins multi-line data and skips comments", () => {
   assert.deepEqual(parseSse(": hi\n\nevent: message\ndata: a\ndata: b\n\ndata:c"), ["a\nb", "c"]);
 });
+
+test("bridge: an unexpanded ${MAILMANAPI_KEY} left by an installer counts as no key", async () => {
+  const srv = await mockServer(r => ({ body: { jsonrpc: "2.0", id: r.body?.id, result: {} } }));
+  try {
+    const list = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
+    await runBridge(srv.url, [list], { MAILMANAPI_KEY: "${MAILMANAPI_KEY}" });
+    await runBridge(srv.url, [list], { MAILMANAPI_KEY: " mm_test_example " });
+    const auth = srv.requests.filter(r => r.method === "POST").map(r => r.headers.authorization);
+    assert.deepEqual(auth, [undefined, "Bearer mm_test_example"]);
+  } finally { await srv.close(); }
+});

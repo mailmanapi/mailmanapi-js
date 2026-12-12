@@ -2,6 +2,7 @@
 // each message unchanged to the Streamable HTTP endpoint, and writes every JSON-RPC message that comes back to stdout,
 // one per line. stdout carries protocol messages only; anything for people goes to stderr.
 import { createInterface } from "node:readline";
+import { keyFromEnv } from "./client.js";
 import { VERSION } from "./version.js";
 
 export const DEFAULT_MCP_URL = "https://mailmanapi.com/mcp";
@@ -48,7 +49,7 @@ export function parseSse(text: string): string[] {
 /** Runs the bridge until stdin closes and every request in flight has answered. */
 export async function runBridge(options: BridgeOptions = {}): Promise<void> {
   const url = options.url ?? DEFAULT_MCP_URL;
-  const apiKey = options.apiKey ?? (process.env.MAILMANAPI_KEY || undefined);
+  const apiKey = options.apiKey ?? keyFromEnv(process.env.MAILMANAPI_KEY);
   const input = options.input ?? process.stdin;
   const output = options.output ?? process.stdout;
   const log = options.log ?? ((line: string) => process.stderr.write(`mailmanapi mcp: ${line}\n`));

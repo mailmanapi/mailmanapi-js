@@ -54,6 +54,16 @@ export function parseMailRef(idOrUrl: string): { id: string; token?: string } {
   return { id, token: url.searchParams.get("t") ?? undefined };
 }
 
+/**
+ * The key from the environment, or undefined when there isn't one. Some MCP installers leave an optional setting that
+ * was skipped as its own placeholder, the literal text `${MAILMANAPI_KEY}`; sent as a key it would fail every call, so
+ * it counts as no key.
+ */
+export function keyFromEnv(value: string | undefined): string | undefined {
+  const key = value?.trim();
+  return !key || /^\$\{[^}]*\}$/.test(key) ? undefined : key;
+}
+
 export class MailmanAPI {
   readonly baseUrl: string;
   private readonly apiKey?: string;
@@ -64,7 +74,7 @@ export class MailmanAPI {
   constructor(options: ClientOptions = {}) {
     const env = typeof process !== "undefined" ? process.env : {};
     this.baseUrl = (options.baseUrl ?? env.MAILMANAPI_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
-    this.apiKey = options.apiKey ?? (env.MAILMANAPI_KEY || undefined);
+    this.apiKey = options.apiKey ?? keyFromEnv(env.MAILMANAPI_KEY);
     this.timeoutMs = options.timeoutMs ?? 60_000;
     this.userAgent = options.userAgent ?? USER_AGENT;
     this.fetchImpl = options.fetch ?? globalThis.fetch;
