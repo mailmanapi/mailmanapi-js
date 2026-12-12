@@ -255,7 +255,7 @@ export async function main(argv: string[]): Promise<number> {
       if (values["notify-email"]) req.notify_email = values["notify-email"];
       const piece = await api.createMail(req, {
         idempotencyKey: values["idempotency-key"], ref: values.ref,
-        foundVia: values["found-via"] ?? "mailmanapi CLI from npm",
+        foundVia: values["found-via"],
       });
       out(piece, () => {
         printPiece(piece);

@@ -116,8 +116,9 @@ claude mcp add --transport http mailmanapi https://mailmanapi.com/mcp
 claude mcp add mailmanapi -- npx -y mailmanapi mcp
 ```
 
-**Claude Desktop.** For the hosted server, go to Customize → Connectors → Add custom connector and paste
-`https://mailmanapi.com/mcp`. For stdio, add this to `claude_desktop_config.json`:
+**Claude (web and desktop).** MailmanAPI is in Claude's connector directory:
+[claude.ai/directory/connectors/mailmanapi](https://claude.ai/directory/connectors/mailmanapi). Or go to Customize →
+Connectors → Add custom connector and paste `https://mailmanapi.com/mcp`. For stdio, add this to `claude_desktop_config.json`:
 
 ```json
 {
