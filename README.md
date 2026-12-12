@@ -1,0 +1,177 @@
+# mailmanapi
+
+Send real US letters, Certified Mail and postcards from Node, the command line or an AI agent, through
+[MailmanAPI](https://mailmanapi.com). This package is the SDK and CLI, plus a stdio MCP server. (Not related to GNU
+Mailman, the mailing-list software.)
+
+A draft is free and needs no account or key. You get a print preview, the price and an `approval_url`. Nothing is
+mailed or charged until a person opens that link, checks it over and pays.
+
+```sh
+npm install mailmanapi
+```
+
+Node 18 or later. No dependencies.
+
+## From the command line
+
+Price a piece first. Quotes store nothing.
+
+```sh
+npx mailmanapi quote --service certified_err --pages 1
+```
+
+Then make the draft:
+
+```sh
+npx mailmanapi send --service certified_err \
+  --to   "R. Okafor, 700 Poplar St, Macon, GA 31201" \
+  --from "Sam Rivera, 206 Washington St SW, Atlanta, GA 30334" \
+  --file letter.txt
+```
+
+It prints the price, the `approval_url` to open, and the `mail_url` where you follow the piece. Use your own addresses:
+the ones above are public buildings that pass the address check.
+
+`--file` takes a `.txt` letter body or a `.pdf` to mail as is (portrait US Letter). `--text "..."` works too. Write the
+letter from the greeting on; we add the date and both addresses.
+
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `mailmanapi types` | What can be sent, with starting prices |
+| `mailmanapi get <mail_url>` | Where the piece is now, with its timeline and tracking |
+| `mailmanapi balance` | Your prepaid balance (needs a key) |
+| `mailmanapi top-up` | The link to add funds (needs a key) |
+| `mailmanapi approve <id> --approval-hash H` | Approve from balance (needs a key, see below) |
+| `mailmanapi mcp` | Run the stdio MCP server |
+
+Add `--json` to any command for the API's own JSON, and `--help` for every option.
+
+Services: `first_class`, `certified`, `certified_err` (Certified with an electronic return receipt), `priority` and
+`priority_express` for letters; `first_class` for postcards (`--product postcard --size 4x6 --front picture.png
+--text "..."`). Prices: [mailmanapi.com/rates](https://mailmanapi.com/rates).
+
+## From code
+
+```js
+import { MailmanAPI, MailmanAPIError } from "mailmanapi";
+
+const mailman = new MailmanAPI(); // no key needed to quote or draft
+
+const quote = await mailman.quote({ product: "letter", service: "certified_err", pages: 1 });
+console.log(quote.total_cents); // integer US cents
+
+const draft = await mailman.createMail({
+  product: "letter",
+  service: "certified_err",
+  to:   { name: "R. Okafor", line1: "700 Poplar St", city: "Macon", state: "GA", zip: "31201" },
+  from: { name: "Sam Rivera", line1: "206 Washington St SW", city: "Atlanta", state: "GA", zip: "30334" },
+  document: { text: "Dear R. Okafor,\n\n..." },
+}, { foundVia: "my-app; npm" });
+
+console.log(draft.approval_url); // show this to the person
+console.log(draft.mail_url);     // keep this to check on it later
+
+const piece = await mailman.getMail(draft.mail_url);
+console.log(piece.state, piece.next_step);
+```
+
+Field names are the API's own (`total_cents`, `approval_url`, `found_via` and so on), and money is always integer
+cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.com/openapi.json).
+
+- `createMail` sends an `Idempotency-Key`. It makes one per call unless you pass `{ idempotencyKey }`. To retry a draft
+  safely, pass the same key again: the same key and body return the same piece instead of a second one.
+- `foundVia` is sent as `found_via`: a few words on who you are and how you found MailmanAPI. It never changes the
+  letter or the price.
+- `getMail` takes the full private `mail_url`, or an id when you use the key that made the piece.
+- `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)` cover the rest.
+
+A failed call throws `MailmanAPIError` with the server's `code`, `status`, `message`, `fix` and `field`. The `fix` says
+what to change:
+
+```js
+try {
+  await mailman.createMail(request);
+} catch (err) {
+  if (err instanceof MailmanAPIError) console.error(err.code, err.message, err.fix);
+  else throw err;
+}
+```
+
+## Connect an AI agent (MCP)
+
+MailmanAPI's MCP server is hosted at `https://mailmanapi.com/mcp` with no sign-in. If your app can add a server by URL,
+use that. If it only runs local commands, use `npx -y mailmanapi mcp`, which passes each message to the hosted server
+unchanged and writes the answers back over stdio. Either way the agent gets the same tools: `list_mail_types`,
+`quote_mail`, `send_mail`, `get_mail`, `list_mail`, `cancel_mail`, `verify_address`, `get_balance`, `approve_mail` and
+`bundle_approvals`.
+
+**Claude Code**
+
+```sh
+claude mcp add --transport http mailmanapi https://mailmanapi.com/mcp
+# or, over stdio:
+claude mcp add mailmanapi -- npx -y mailmanapi mcp
+```
+
+**Claude Desktop.** For the hosted server, go to Customize → Connectors → Add custom connector and paste
+`https://mailmanapi.com/mcp`. For stdio, add this to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "mailmanapi": { "command": "npx", "args": ["-y", "mailmanapi", "mcp"] }
+  }
+}
+```
+
+**Cursor.** In `.cursor/mcp.json`, either:
+
+```json
+{ "mcpServers": { "mailmanapi": { "url": "https://mailmanapi.com/mcp" } } }
+```
+
+or:
+
+```json
+{ "mcpServers": { "mailmanapi": { "command": "npx", "args": ["-y", "mailmanapi", "mcp"] } } }
+```
+
+Then ask in plain words, for example: "Send a Certified letter to my landlord at ... asking for my deposit back." The
+agent writes and drafts it and gives you the approval link.
+
+`mailmanapi mcp --url https://mailmanapi.com/mcp/claude` (or `/mcp/chatgpt`) points the bridge at another of our
+endpoints. Logs go to stderr only.
+
+## How approval and payment work
+
+1. A draft (`send`, `createMail`, the `send_mail` tool) is free. It returns `approval_url` and `mail_url`.
+2. The person opens `approval_url`, looks over the preview and price, and pays there.
+3. Approval starts a 30-minute hold. Cancel before `cancel_until` and nothing is charged. After the hold we check the
+   piece, charge for it and send it to print.
+4. `mail_url` shows the timeline, any USPS tracking and, for `certified_err`, the return receipt.
+
+If the person won't see your chat, add `notify_email` to the draft and we email them the link.
+
+## API keys (optional)
+
+You don't need a key to quote or draft. Sign in at [mailmanapi.com/account](https://mailmanapi.com/account) to create
+one, then set `MAILMANAPI_KEY` (or pass `new MailmanAPI({ apiKey })`). The CLI and `mailmanapi mcp` send it as a Bearer
+token.
+
+- A **test key** runs every piece through a simulated print partner. Nothing is printed, mailed or charged, so you can
+  try the whole flow, approval included, for free.
+- A **live key** sees only its own pieces and can read the account's balance. It approves from prepaid balance
+  (`approve`, or the `approve_mail` tool) only when the account owner turned on auto-send for that key and set a cap.
+  Otherwise a person approves at `approval_url`, as with no key.
+
+## Links
+
+- Developer docs: [mailmanapi.com/developers](https://mailmanapi.com/developers)
+- Prices: [mailmanapi.com/rates](https://mailmanapi.com/rates)
+- Connect an assistant: [mailmanapi.com/assistants](https://mailmanapi.com/assistants)
+- Questions: support@mailmanapi.com
+
+MIT license.

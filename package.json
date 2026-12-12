@@ -1,0 +1,59 @@
+{
+  "name": "mailmanapi",
+  "version": "0.1.0",
+  "mcpName": "com.mailmanapi/mailmanapi",
+  "description": "Send real US letters, Certified Mail and postcards from code or an AI agent: SDK, CLI and stdio MCP server for MailmanAPI. A draft is free; a person approves and pays before anything is mailed.",
+  "license": "MIT",
+  "author": "MailmanAPI",
+  "homepage": "https://mailmanapi.com/developers",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mailmanapi/mailmanapi-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mailmanapi/mailmanapi-js/issues"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "mail",
+    "usps",
+    "certified-mail",
+    "letters",
+    "postcards",
+    "physical-mail",
+    "ai-agent",
+    "claude",
+    "chatgpt"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "mailmanapi": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "node scripts/write-version.mjs && rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js",
+    "test": "npm run build && node --test test/",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.130",
+    "typescript": "^7.0.2"
+  }
+}

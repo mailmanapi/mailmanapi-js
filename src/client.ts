@@ -1,0 +1,165 @@
+import { randomUUID } from "node:crypto";
+import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
+import type { CreateMailRequest, Mailpiece, Products, Quote, QuoteRequest } from "./types.js";
+import { VERSION } from "./version.js";
+
+export const DEFAULT_BASE_URL = "https://mailmanapi.com";
+export const USER_AGENT = `mailman-sdk/${VERSION} (node)`;
+
+export interface ClientOptions {
+  /** API key (`Authorization: Bearer`). Defaults to the MAILMANAPI_KEY environment variable. Not needed to quote or draft. */
+  apiKey?: string;
+  /** Defaults to https://mailmanapi.com, or the MAILMANAPI_BASE_URL environment variable. */
+  baseUrl?: string;
+  /** Per-request timeout in milliseconds. Default 60000. */
+  timeoutMs?: number;
+  /** Replaces the default User-Agent. Please don't start it with "MailmanAPI-". */
+  userAgent?: string;
+  /** A fetch implementation, for tests or proxies. Defaults to the global fetch. */
+  fetch?: typeof fetch;
+}
+
+export interface CreateMailOptions {
+  /** Reuse one key across retries of the same piece so a retry never makes a second draft. Generated when omitted. */
+  idempotencyKey?: string;
+  /** Who you are and how you found MailmanAPI, in a few words. Sent as `found_via`; a `found_via` in the body wins. */
+  foundVia?: string;
+  /** A campaign tag (lowercase letters, digits and hyphens, up to 40), sent as `?ref=` so drafts are credited to your app. */
+  ref?: string;
+}
+
+export interface Balance {
+  mode: "test" | "live";
+  balance_cents: number;
+  currency: "usd";
+  [key: string]: unknown;
+}
+
+/** A new idempotency key: 16-255 characters of [A-Za-z0-9_.:-]. */
+export function newIdempotencyKey(): string {
+  return `mailman-sdk-${randomUUID()}`;
+}
+
+/** Splits a piece's private `mail_url` (or approval_url, preview_url) into its id and token. A bare id passes through. */
+export function parseMailRef(idOrUrl: string): { id: string; token?: string } {
+  const value = idOrUrl.trim();
+  if (!/^https?:\/\//i.test(value)) return { id: value };
+  const url = new URL(value);
+  const id = url.pathname.match(/\b(mp_[a-z2-7]+)\b/)?.[1];
+  if (!id) {
+    throw new MailmanAPIError({ code: "invalid_request", status: 0, field: "mail_url",
+      message: `No mailpiece id (mp_...) in ${url.origin}${url.pathname}.`,
+      fix: "Pass the full mail_url from the draft, or the piece's id." });
+  }
+  return { id, token: url.searchParams.get("t") ?? undefined };
+}
+
+export class MailmanAPI {
+  readonly baseUrl: string;
+  private readonly apiKey?: string;
+  private readonly timeoutMs: number;
+  private readonly userAgent: string;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(options: ClientOptions = {}) {
+    const env = typeof process !== "undefined" ? process.env : {};
+    this.baseUrl = (options.baseUrl ?? env.MAILMANAPI_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.apiKey = options.apiKey ?? (env.MAILMANAPI_KEY || undefined);
+    this.timeoutMs = options.timeoutMs ?? 60_000;
+    this.userAgent = options.userAgent ?? USER_AGENT;
+    this.fetchImpl = options.fetch ?? globalThis.fetch;
+  }
+
+  /** What can be sent, the services and options, and starting prices (`GET /v1/products`). */
+  listMailTypes(): Promise<Products> {
+    return this.request<Products>("GET", "/v1/products");
+  }
+
+  /** An itemized price without making a draft (`POST /v1/quotes`). Nothing is stored. */
+  quote(request: QuoteRequest): Promise<Quote> {
+    return this.request<Quote>("POST", "/v1/quotes", { body: request });
+  }
+
+  /**
+   * Makes a free draft (`POST /v1/mail`). Nothing is mailed or charged until a person opens `approval_url`, checks
+   * the preview and price, and approves and pays.
+   */
+  createMail(request: CreateMailRequest, options: CreateMailOptions = {}): Promise<Mailpiece> {
+    const body: CreateMailRequest = { ...request };
+    if (options.foundVia && body.found_via === undefined) body.found_via = options.foundVia;
+    const idempotencyKey = options.idempotencyKey ?? newIdempotencyKey();
+    return this.request<Mailpiece>("POST", "/v1/mail", {
+      body, query: options.ref ? { ref: options.ref } : undefined, headers: { "Idempotency-Key": idempotencyKey } });
+  }
+
+  /** Reads a piece by its full private `mail_url`, or by id (with the creating key, or a token). */
+  getMail(idOrMailUrl: string, options: { token?: string } = {}): Promise<Mailpiece> {
+    const { id, token } = parseMailRef(idOrMailUrl);
+    const t = options.token ?? token;
+    return this.request<Mailpiece>("GET", `/v1/mail/${encodeURIComponent(id)}`, { query: t ? { t } : undefined });
+  }
+
+  /** The key owner's prepaid balance (`GET /v1/balance`). Needs an API key. */
+  getBalance(): Promise<Balance> {
+    return this.request<Balance>("GET", "/v1/balance");
+  }
+
+  /** The account link where the owner signs in and adds funds (`POST /v1/balance/top-up`). Needs an API key. */
+  topUp(options: { amountCents?: number } = {}): Promise<{ account_url: string }> {
+    return this.request("POST", "/v1/balance/top-up",
+      { body: options.amountCents === undefined ? {} : { amount_cents: options.amountCents } });
+  }
+
+  /**
+   * Approves a draft (`POST /v1/mail/{id}/approve`). With a live key this spends prepaid balance, and works only when
+   * the key's owner enabled auto-send and set a cap. With a test key it approves the simulated piece; nothing is
+   * charged. Pass the draft's exact `approval_hash`, so approval covers only what was quoted.
+   */
+  approve(idOrMailUrl: string, approvalHash: string): Promise<Mailpiece> {
+    const { id, token } = parseMailRef(idOrMailUrl);
+    return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/approve`,
+      { body: { approval_hash: approvalHash }, query: token ? { t: token } : undefined });
+  }
+
+  private async request<T>(method: string, path: string, init: {
+    body?: unknown; query?: Record<string, string>; headers?: Record<string, string>;
+  } = {}): Promise<T> {
+    const url = new URL(this.baseUrl + path);
+    for (const [k, v] of Object.entries(init.query ?? {})) url.searchParams.set(k, v);
+    const headers: Record<string, string> = { Accept: "application/json", "User-Agent": this.userAgent, ...init.headers };
+    if (init.body !== undefined) headers["Content-Type"] = "application/json";
+    if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
+
+    let res: Response;
+    try {
+      res = await this.fetchImpl(url, {
+        method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (cause) {
+      throw new MailmanAPIError({ code: "network_error", status: 0, cause,
+        message: `Could not reach ${url.origin}: ${(cause as Error)?.message ?? cause}`,
+        fix: "Check the network connection and base URL, then retry with the same idempotency key." });
+    }
+
+    const requestId = res.headers.get("request-id") ?? undefined;
+    const text = await res.text();
+    let data: unknown;
+    try { data = text ? JSON.parse(text) : undefined; } catch { data = undefined; }
+
+    if (res.ok && data !== undefined) return data as T;
+
+    const err = (data as { error?: ApiErrorBody } | undefined)?.error;
+    if (err && typeof err.code === "string") {
+      const retryHeader = Number(res.headers.get("retry-after"));
+      throw new MailmanAPIError({
+        code: err.code, status: res.status, message: err.message ?? err.code, fix: err.fix, field: err.field,
+        reason: err.reason, retryAfter: err.retry_after ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
+        requestId: err.request_id ?? requestId, body: data,
+      });
+    }
+    throw new MailmanAPIError({ code: "http_error", status: res.status, requestId, body: text.slice(0, 2000),
+      message: `${method} ${path} answered HTTP ${res.status}${res.ok ? " with no JSON body" : ""}.`,
+      fix: "Retry once with the same idempotency key; if it fails again, contact support@mailmanapi.com with the request ID." });
+  }
+}

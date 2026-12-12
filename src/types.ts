@@ -1,0 +1,148 @@
+// Request and response shapes, with the API's own field names (https://mailmanapi.com/openapi.json).
+// Money is always integer US cents.
+
+export type Product = "letter" | "postcard";
+export type Service = "first_class" | "certified" | "certified_err" | "priority" | "priority_express";
+export type PostcardSize = "4x6" | "6x9" | "6x11";
+
+export type MailState =
+  | "draft" | "paid" | "screening" | "review" | "submitted" | "printed" | "mailed" | "in_transit"
+  | "delivered" | "receipt_ready" | "canceled" | "failed" | "returned" | "refunded";
+
+/** A US address. Give `name` or `organization` (or both). `state` is two capital letters; `zip` is 5 digits or ZIP+4. */
+export interface PostalAddress {
+  name?: string;
+  organization?: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  zip: string;
+}
+
+/** Letters take `color` and `duplex`; postcards take only `size`, which they require. */
+export interface MailOptions {
+  color?: boolean;
+  duplex?: boolean;
+  size?: PostcardSize;
+}
+
+/** One content source: exactly one of `text` or `pdf_base64`. */
+export interface DocumentSource {
+  text?: string;
+  pdf_base64?: string;
+}
+
+/** Letters use `text` or `pdf_base64`. Postcards use `front` (a picture or one-page PDF in `pdf_base64`) and `back`. */
+export interface MailDocument extends DocumentSource {
+  front?: DocumentSource;
+  back?: DocumentSource;
+}
+
+export interface QuoteRequest {
+  product: Product;
+  service: Service;
+  options?: MailOptions;
+  /** Letter pages. A letter quote takes exactly one of `pages` or `document`. */
+  pages?: number;
+  document?: { pdf_base64: string };
+}
+
+export interface LineItem {
+  code: "postage" | "printing" | "fee" | string;
+  label: string;
+  amount_cents: number;
+}
+
+export interface Quote {
+  product: Product;
+  service: Service;
+  options: MailOptions;
+  pages: number | null;
+  line_items: LineItem[];
+  provider: string;
+  /** The all-in price in cents. */
+  total_cents: number;
+  card_total_cents?: number;
+  currency: "usd";
+  [key: string]: unknown;
+}
+
+export interface CreateMailRequest {
+  product: Product;
+  service: Service;
+  options?: MailOptions;
+  from: PostalAddress;
+  to: PostalAddress;
+  document: MailDocument;
+  /** Email the approval link to this person, for when they won't see your chat. */
+  notify_email?: string;
+  /** In a few words, who you are and how you found MailmanAPI. Never changes the letter or the price. */
+  found_via?: string;
+}
+
+export interface TimelineEvent {
+  at: string;
+  type: string;
+  state: MailState | string;
+  source?: string;
+  note?: string;
+  [key: string]: unknown;
+}
+
+/** A mailpiece as the API returns it. Fields the API adds later still come through. */
+export interface Mailpiece {
+  id: string;
+  object?: "mailpiece";
+  mode?: "test" | "live";
+  state: MailState;
+  product: Product;
+  service: Service;
+  options?: MailOptions;
+  pages?: number | null;
+  from?: PostalAddress;
+  to?: PostalAddress;
+  quote?: Quote;
+  total_cents: number;
+  approval_hash?: string;
+  /** Where the person checks the preview and price, then approves and pays. Present while the piece is a draft. */
+  approval_url?: string | null;
+  /** The piece's private page: timeline, tracking, return receipt. Keep it; it is the only way back in without a key. */
+  mail_url: string;
+  preview_url?: string | null;
+  receipt_url?: string | null;
+  tracking_number?: string | null;
+  payment?: Record<string, unknown> | null;
+  cancel_until?: string | null;
+  timeline?: TimelineEvent[];
+  next_step: string;
+  created_at?: string;
+  updated_at?: string;
+  [key: string]: unknown;
+}
+
+export interface ServiceInfo {
+  service: Service;
+  label: string;
+  description: string;
+  /** Starting price in cents. */
+  from_total_cents: number;
+  from_card_total_cents?: number;
+  pages?: { min: number; max: number };
+  options?: string[];
+  [key: string]: unknown;
+}
+
+export interface ProductInfo {
+  product: Product;
+  pages?: { min: number; max: number };
+  sizes?: PostcardSize[];
+  options?: Record<string, unknown>;
+  services: ServiceInfo[];
+  [key: string]: unknown;
+}
+
+export interface Products {
+  products: ProductInfo[];
+  [key: string]: unknown;
+}

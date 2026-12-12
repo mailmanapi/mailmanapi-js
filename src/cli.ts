@@ -1,0 +1,312 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { runBridge, DEFAULT_MCP_URL } from "./bridge.js";
+import { MailmanAPI } from "./client.js";
+import { MailmanAPIError } from "./errors.js";
+import type { CreateMailRequest, MailDocument, Mailpiece, PostalAddress, Product, Quote, QuoteRequest, Service } from "./types.js";
+import { VERSION } from "./version.js";
+
+const SERVICES = ["first_class", "certified", "certified_err", "priority", "priority_express"];
+
+const HELP: Record<string, string> = {
+  main: `mailmanapi ${VERSION}: print and mail real US letters, Certified Mail and postcards with MailmanAPI.
+
+A draft is free and needs no account or key. You get a print preview, the price and an approval link;
+nothing is mailed or charged until a person opens the link, approves and pays.
+
+Usage: mailmanapi <command> [options]
+
+Commands:
+  types      What can be sent, with starting prices
+  quote      Price a piece without making a draft
+  send       Make a free draft and print its approval link
+  get        Read a piece's state, timeline and tracking
+  balance    Your prepaid balance (needs an API key)
+  top-up     The link where you add funds (needs an API key)
+  approve    Approve a draft from balance (needs an auto-send key) or a test key
+  mcp        Run a stdio MCP server that bridges to ${DEFAULT_MCP_URL}
+
+Options for every command:
+  --json             Print the API's JSON answer
+  --base-url URL     API base URL (default https://mailmanapi.com, or MAILMANAPI_BASE_URL)
+  -h, --help         Help for a command, e.g. mailmanapi send --help
+  -v, --version
+
+Environment:
+  MAILMANAPI_KEY     Optional API key, sent as a Bearer token. Not needed to quote or draft.
+
+Examples:
+  mailmanapi quote --service certified_err --pages 1
+  mailmanapi send --service certified_err \\
+    --to "R. Okafor, 700 Poplar St, Macon, GA 31201" \\
+    --from "Sam Rivera, 206 Washington St SW, Atlanta, GA 30334" \\
+    --file letter.txt
+
+Docs: https://mailmanapi.com/developers   Prices: https://mailmanapi.com/rates`,
+
+  types: `Usage: mailmanapi types [--json]
+
+Lists each product and service with its starting price.`,
+
+  quote: `Usage: mailmanapi quote --service SERVICE [options]
+
+  --service S       ${SERVICES.join(", ")}
+  --product P       letter (default) or postcard
+  --pages N         Letter pages (default 1), or
+  --file F.pdf      A letter PDF to count the pages of
+  --size S          Postcard size: 4x6, 6x9 or 6x11
+  --color           Print the letter in color
+  --json
+
+Example: mailmanapi quote --service certified --pages 2`,
+
+  send: `Usage: mailmanapi send --service SERVICE --to ADDRESS --from ADDRESS (--text TEXT | --file FILE) [options]
+
+Makes a free draft and prints its approval_url and mail_url. Open approval_url to check the
+preview and price, then approve and pay. Nothing is mailed or charged before that.
+
+  --service S          ${SERVICES.join(", ")}
+  --to ADDRESS         "Name, Street[, Unit], City, ST ZIP", or JSON with the API's fields
+                       (name, organization, line1, line2, city, state, zip), or @file.json
+  --from ADDRESS       Your return address, the same way. Certified Mail needs a full one.
+  --text TEXT          The letter body, from the greeting on. We add the sender, date and recipient.
+  --file FILE          A .txt letter body, or a .pdf to mail as is ("-" reads text from stdin)
+  --product P          letter (default) or postcard
+  --front FILE         Postcard front: a PNG, JPEG or one-page PDF
+  --size S             Postcard size: 4x6, 6x9 or 6x11 (postcard back: --text or --file)
+  --color              Print the letter in color
+  --notify-email E     Email the approval link to this person once the draft is ready
+  --found-via TEXT     Who you are and how you found MailmanAPI (sent as found_via)
+  --idempotency-key K  Reuse to retry the same draft without making a second one
+  --ref TAG            Campaign tag credited with the draft (lowercase, digits, hyphens)
+  --json`,
+
+  get: `Usage: mailmanapi get <mail_url | id> [--token T] [--json]
+
+Reads a piece's state, timeline and tracking. Without an API key, pass the full private mail_url.`,
+
+  balance: `Usage: mailmanapi balance [--json]
+
+Reads the prepaid balance of the account that owns MAILMANAPI_KEY.`,
+
+  "top-up": `Usage: mailmanapi top-up [--amount-cents N] [--json]
+
+Prints the account link where the owner signs in and adds funds. Needs MAILMANAPI_KEY.`,
+
+  approve: `Usage: mailmanapi approve <mail_url | id> --approval-hash HASH [--json]
+
+Approves a draft. With a live key this spends prepaid balance, and only works when the key's owner
+enabled auto-send and set a cap. With a test key the piece is simulated: nothing is printed or charged.
+Without a key, a person approves at approval_url instead.`,
+
+  mcp: `Usage: mailmanapi mcp [--url URL] [--verbose]
+
+Runs a stdio MCP server for clients that can't connect to a URL. Each JSON-RPC message on stdin is
+sent to the MailmanAPI MCP endpoint and each answer is written to stdout. Logs go to stderr.
+
+  --url URL     Endpoint (default ${DEFAULT_MCP_URL}; also .../mcp/claude and .../mcp/chatgpt)
+  --verbose     Log each exchange to stderr
+
+Set MAILMANAPI_KEY to send an API key. Without one, drafts go to a person through an approval link.
+
+Claude Desktop, Cursor and others:
+  { "mcpServers": { "mailmanapi": { "command": "npx", "args": ["-y", "mailmanapi", "mcp"] } } }`,
+};
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+class UsageError extends Error {}
+
+/** "Name, 700 Poplar St[, Apt 2], Macon, GA 31201", JSON, or @file.json into a PostalAddress. */
+export function parseAddress(value: string, flag: string): PostalAddress {
+  let text = value.trim();
+  if (text.startsWith("@")) text = readFileSync(text.slice(1), "utf8").trim();
+  if (text.startsWith("{")) {
+    try { return JSON.parse(text) as PostalAddress; } catch { throw new UsageError(`${flag}: the JSON doesn't parse.`); }
+  }
+  const parts = text.split(",").map(p => p.trim()).filter(Boolean);
+  // "Macon, GA 31201" or "Macon GA 31201" at the end
+  const last = parts[parts.length - 1] ?? "";
+  const stZip = last.match(/^(?:(.+?)\s+)?([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/);
+  if (!stZip || parts.length < 3) {
+    throw new UsageError(`${flag}: write it as "Name, Street, City, ST ZIP" (for example "Sam Rivera, 206 Washington St SW, Atlanta, GA 30334"), or as JSON.`);
+  }
+  const [, cityInLast, state, zip] = stZip;
+  const head = parts.slice(0, -1);
+  const city = cityInLast ?? head.pop();
+  const [name, line1, ...rest] = head;
+  if (!city || !line1) throw new UsageError(`${flag}: missing the street or city. Write "Name, Street, City, ST ZIP".`);
+  const address: PostalAddress = { name, line1, city, state: state!.toUpperCase(), zip: zip! };
+  if (rest.length) address.line2 = rest.join(", ");
+  return address;
+}
+
+function readFileArg(path: string): Buffer {
+  return path === "-" ? readFileSync(0) : readFileSync(path);
+}
+const isPdf = (path: string, bytes: Buffer) => /\.pdf$/i.test(path) || bytes.subarray(0, 5).toString() === "%PDF-";
+
+function printPiece(piece: Mailpiece) {
+  const lines = [
+    `${piece.id}  ${piece.state}  ${piece.product} ${piece.service}  ${money(piece.total_cents)}`,
+  ];
+  if (piece.approval_url) lines.push(`Approve and pay: ${piece.approval_url}`);
+  lines.push(`Track it:        ${piece.mail_url}`);
+  if (piece.tracking_number) lines.push(`USPS tracking:   ${piece.tracking_number}`);
+  if (piece.receipt_url) lines.push(`Return receipt:  ${piece.receipt_url}`);
+  if (Array.isArray(piece.timeline) && piece.timeline.length && piece.state !== "draft") {
+    lines.push("Timeline:");
+    for (const e of piece.timeline) lines.push(`  ${e.at}  ${e.state}${e.note ? `  ${e.note}` : ""}`);
+  }
+  if (piece.next_step) lines.push(`Next: ${piece.next_step}`);
+  console.log(lines.join("\n"));
+}
+
+function printQuote(q: Quote) {
+  const what = q.product === "postcard" ? `postcard ${q.options?.size ?? ""}` : `letter, ${q.pages} page${q.pages === 1 ? "" : "s"}`;
+  const lines = [`${q.service} ${what}: ${money(q.total_cents)}`];
+  for (const item of q.line_items ?? []) lines.push(`  ${item.label}: ${money(item.amount_cents)}`);
+  console.log(lines.join("\n"));
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const command = argv[0] && !argv[0].startsWith("-") ? argv[0] : undefined;
+  const { values, positionals } = parseArgs({
+    args: command ? argv.slice(1) : argv,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
+      "base-url": { type: "string" }, service: { type: "string" }, product: { type: "string" },
+      pages: { type: "string" }, file: { type: "string" }, size: { type: "string" }, color: { type: "boolean" },
+      to: { type: "string" }, from: { type: "string" }, text: { type: "string" }, front: { type: "string" },
+      "notify-email": { type: "string" }, "found-via": { type: "string" }, "idempotency-key": { type: "string" },
+      ref: { type: "string" }, token: { type: "string" }, "approval-hash": { type: "string" },
+      "amount-cents": { type: "string" }, url: { type: "string" }, verbose: { type: "boolean" },
+    },
+  });
+
+  if (values.version) { console.log(VERSION); return 0; }
+  if (!command || values.help) {
+    const text = HELP[command ?? "main"];
+    if (!text) throw new UsageError(`Unknown command "${command}". Run mailmanapi --help.`);
+    console.log(text);
+    return 0;
+  }
+
+  if (command === "mcp") {
+    await runBridge({ url: values.url, verbose: values.verbose });
+    return 0;
+  }
+
+  const api = new MailmanAPI({ baseUrl: values["base-url"] });
+  const out = (data: unknown, pretty: () => void) => (values.json ? console.log(JSON.stringify(data, null, 2)) : pretty());
+  const product = (values.product ?? "letter") as Product;
+  const options = product === "postcard"
+    ? (values.size ? { size: values.size as "4x6" } : undefined)
+    : (values.color ? { color: true } : undefined);
+  const needService = () => {
+    if (!values.service) throw new UsageError(`--service is required: ${SERVICES.join(", ")}.`);
+    return values.service as Service;
+  };
+
+  switch (command) {
+    case "types": {
+      const data = await api.listMailTypes();
+      out(data, () => {
+        for (const p of data.products) {
+          console.log(p.product === "postcard" ? `postcard (${(p.sizes ?? []).join(", ")})` : "letter");
+          for (const s of p.services) console.log(`  ${s.service.padEnd(17)} ${s.label}, from ${money(s.from_total_cents)}`);
+        }
+        console.log("Prices: https://mailmanapi.com/rates");
+      });
+      return 0;
+    }
+    case "quote": {
+      const req: QuoteRequest = { product, service: needService(), ...(options ? { options } : {}) };
+      if (product === "letter") {
+        if (values.file) req.document = { pdf_base64: readFileArg(values.file).toString("base64") };
+        else req.pages = values.pages ? Number(values.pages) : 1;
+      }
+      const q = await api.quote(req);
+      out(q, () => printQuote(q));
+      return 0;
+    }
+    case "send": {
+      if (!values.to || !values.from) throw new UsageError("send needs --to and --from. See mailmanapi send --help.");
+      const document: MailDocument = {};
+      const body = (): { text?: string; pdf_base64?: string } => {
+        if (values.text !== undefined && values.file) throw new UsageError("Give --text or --file, not both.");
+        if (values.text !== undefined) return { text: values.text };
+        if (!values.file) throw new UsageError("send needs the letter: --text \"...\" or --file letter.txt (or .pdf).");
+        const bytes = readFileArg(values.file);
+        return isPdf(values.file, bytes) ? { pdf_base64: bytes.toString("base64") } : { text: bytes.toString("utf8") };
+      };
+      if (product === "postcard") {
+        if (!values.front) throw new UsageError("A postcard needs --front (a PNG, JPEG or one-page PDF).");
+        document.front = { pdf_base64: readFileArg(values.front).toString("base64") };
+        document.back = body();
+      } else Object.assign(document, body());
+      const req: CreateMailRequest = {
+        product, service: needService(), ...(options ? { options } : {}),
+        to: parseAddress(values.to, "--to"), from: parseAddress(values.from, "--from"), document,
+      };
+      if (values["notify-email"]) req.notify_email = values["notify-email"];
+      const piece = await api.createMail(req, {
+        idempotencyKey: values["idempotency-key"], ref: values.ref,
+        foundVia: values["found-via"] ?? "mailmanapi CLI from npm",
+      });
+      out(piece, () => {
+        printPiece(piece);
+        console.log("\nNothing is mailed or charged until someone opens the approval link and pays.");
+      });
+      return 0;
+    }
+    case "get": {
+      const ref = positionals[0];
+      if (!ref) throw new UsageError("get needs the piece's mail_url or id.");
+      const piece = await api.getMail(ref, { token: values.token });
+      out(piece, () => printPiece(piece));
+      return 0;
+    }
+    case "balance": {
+      const b = await api.getBalance();
+      out(b, () => console.log(`${money(b.balance_cents)} (${b.mode} mode)`));
+      return 0;
+    }
+    case "top-up": {
+      const r = await api.topUp(values["amount-cents"] ? { amountCents: Number(values["amount-cents"]) } : {});
+      out(r, () => console.log(`Add funds here: ${r.account_url}`));
+      return 0;
+    }
+    case "approve": {
+      const ref = positionals[0];
+      if (!ref || !values["approval-hash"]) throw new UsageError("approve needs the piece's mail_url or id and --approval-hash.");
+      const piece = await api.approve(ref, values["approval-hash"]);
+      out(piece, () => printPiece(piece));
+      return 0;
+    }
+    default:
+      throw new UsageError(`Unknown command "${command}". Run mailmanapi --help.`);
+  }
+}
+
+const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+// npm's bin shims run this file through a symlink, so also accept any path ending in the bin name.
+if (isMain || /[\\/](mailmanapi|cli\.js)$/.test(process.argv[1] ?? "")) {
+  main(process.argv.slice(2)).then(code => { process.exitCode = code; }, err => {
+    if (err instanceof MailmanAPIError) {
+      console.error(`Error ${err.code}${err.status ? ` (HTTP ${err.status})` : ""}: ${err.message}`);
+      if (err.fix) console.error(`Fix: ${err.fix}`);
+      if (err.requestId) console.error(`Request ID: ${err.requestId}`);
+      process.exitCode = 1;
+    } else if (err instanceof UsageError || (err as { code?: string })?.code?.startsWith?.("ERR_PARSE_ARGS")) {
+      console.error(`${(err as Error).message}`);
+      process.exitCode = 2;
+    } else {
+      console.error(err);
+      process.exitCode = 1;
+    }
+  });
+}
