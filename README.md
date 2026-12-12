@@ -117,8 +117,9 @@ claude mcp add mailmanapi -- npx -y mailmanapi mcp
 ```
 
 **Claude (web and desktop).** MailmanAPI is in Claude's connector directory:
-[claude.ai/directory/connectors/mailmanapi](https://claude.ai/directory/connectors/mailmanapi). Or go to Customize →
-Connectors → Add custom connector and paste `https://mailmanapi.com/mcp`. For stdio, add this to `claude_desktop_config.json`:
+[claude.ai/directory/connectors/mailmanapi](https://claude.ai/directory/connectors/mailmanapi). Or open Customize →
+Connectors → + Add → Add custom connector, name it MailmanAPI, paste `https://mailmanapi.com/mcp`, choose No sign in,
+then Add. For stdio, add this to `claude_desktop_config.json`:
 
 ```json
 {
