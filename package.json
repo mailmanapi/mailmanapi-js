@@ -1,8 +1,8 @@
 {
   "name": "mailmanapi",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "mcpName": "com.mailmanapi/mailmanapi",
-  "description": "Print and mail API: send real USPS letters, Certified Mail with return receipt, and postcards from Node, the command line or an AI agent (MCP). Pay per letter, no monthly fee.",
+  "description": "Print and mail API to send physical mail: real USPS letters, Certified Mail with return receipt, and postcards, from Node, the command line or an AI agent (MCP server). Pay per letter, no monthly fee.",
   "license": "MIT",
   "author": "MailmanAPI",
   "homepage": "https://mailmanapi.com/developers",
@@ -32,7 +32,11 @@
     "mcp-server",
     "ai-agent",
     "claude",
-    "chatgpt"
+    "chatgpt",
+    "physical mail",
+    "send letter",
+    "postal mail",
+    "mail mcp"
   ],
   "type": "module",
   "main": "./dist/index.js",
@@ -41,6 +45,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "import": "./dist/bridge.js"
     },
     "./package.json": "./package.json"
   },

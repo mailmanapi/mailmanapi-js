@@ -13,6 +13,8 @@ export interface BridgeOptions {
   url?: string;
   /** Sent as `Authorization: Bearer`. Defaults to MAILMANAPI_KEY. Without one, drafts go through an approval link. */
   apiKey?: string;
+  /** Your package's name and version, such as "acme-mail/1.2.0", if it wraps this bridge. Added to the User-Agent. */
+  client?: string;
   input?: NodeJS.ReadableStream;
   output?: NodeJS.WritableStream;
   /** Where diagnostics go. Default stderr. */
@@ -74,7 +76,7 @@ export async function runBridge(options: BridgeOptions = {}): Promise<void> {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
-      "User-Agent": BRIDGE_USER_AGENT,
+      "User-Agent": options.client ? `${BRIDGE_USER_AGENT} ${options.client}` : BRIDGE_USER_AGENT,
     };
     if (sessionId) headers["Mcp-Session-Id"] = sessionId;
     if (protocolVersion && !isInit) headers["MCP-Protocol-Version"] = protocolVersion;

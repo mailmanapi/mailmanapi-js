@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { PassThrough } from "node:stream";
+import { runBridge as bridge } from "mailmanapi/bridge";
 import { parseSse } from "../dist/index.js";
 import { mockServer } from "./helpers.mjs";
 
@@ -100,5 +102,18 @@ test("bridge: an unexpanded ${MAILMANAPI_KEY} left by an installer counts as no 
     await runBridge(srv.url, [list], { MAILMANAPI_KEY: " mm_test_example " });
     const auth = srv.requests.filter(r => r.method === "POST").map(r => r.headers.authorization);
     assert.deepEqual(auth, [undefined, "Bearer mm_test_example"]);
+  } finally { await srv.close(); }
+});
+
+test("bridge: another package can start it and add its own name", async () => {
+  const srv = await mockServer(r => ({ body: { jsonrpc: "2.0", id: r.body.id, result: {} } }));
+  const input = new PassThrough(), output = new PassThrough();
+  let out = "";
+  output.on("data", d => { out += d; });
+  try {
+    input.end(INIT + "\n");
+    await bridge({ url: srv.url, input, output, client: "acme-mail/1.2.0" });
+    assert.equal(JSON.parse(out).id, 1);
+    assert.match(srv.requests[0].headers["user-agent"], /^mailman-sdk-mcp\/[\d.]+ acme-mail\/1\.2\.0$/);
   } finally { await srv.close(); }
 });
