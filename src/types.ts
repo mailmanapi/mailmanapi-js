@@ -159,3 +159,17 @@ export interface Products {
   products: ProductInfo[];
   [key: string]: unknown;
 }
+
+/** One page of your mail. `next_cursor` is null on the last one. */
+export interface MailPage {
+  mail: Mailpiece[];
+  next_cursor: string | null;
+}
+
+export interface AddressCheck {
+  /** `corrected`: `address` has the fix. `unconfirmed`: it can still be mailed. `undeliverable`: it can't, and `message` says why. */
+  status: "deliverable" | "corrected" | "unconfirmed" | "undeliverable";
+  address: PostalAddress;
+  message: string;
+  reason: { code: string; fields: string[] } | null;
+}

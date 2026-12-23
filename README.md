@@ -4,6 +4,9 @@ Send real US letters, Certified Mail and postcards from Node, the command line o
 [MailmanAPI](https://mailmanapi.com). This package is the SDK and CLI, plus a stdio MCP server. (Not related to GNU
 Mailman, the mailing-list software.)
 
+It prints your letter, puts it in an envelope with postage and mails it by USPS, from $1.67 for one page, with no account
+needed.
+
 Your key can mail a letter in one call, up to a price you set. Or make a draft, which is free and needs no account or key:
 you get a print preview, the price and an `approval_url`, and it is mailed once a person opens that link and pays.
 
@@ -43,6 +46,7 @@ Other commands:
 | --- | --- |
 | `mailmanapi types` | What can be sent, with starting prices |
 | `mailmanapi get <mail_url>` | Where the piece is now, with its timeline and tracking |
+| `mailmanapi cancel <mail_url>` | Cancel a draft, or a letter within 30 minutes of paying |
 | `mailmanapi balance` | Your prepaid balance (needs a key) |
 | `mailmanapi top-up` | The link to add funds (needs a key) |
 | `mailmanapi approve <id> --approval-hash H` | Approve from balance (needs a key, see below) |
@@ -95,7 +99,8 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
   }, { idempotencyKey: `invoice-${invoice.id}-reminder` });
   ```
 
-  If it can't be sent, the error's `draft` has the `approval_url` of the draft it made. You can cancel for 30 minutes.
+  If it can't be sent, the error's `draft` has the `approval_url` of the draft it made. You can cancel for 30 minutes with
+  `mailman.cancel(letter.id)`.
 - To hear about each change, add your server's address under [Webhooks](https://mailmanapi.com/account/webhooks) in your
   account, and check every request with `verifyWebhook`. It needs the raw body, so in Express:
 
@@ -120,7 +125,10 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - `foundVia` is sent as `found_via`: a few words on who you are and how you found MailmanAPI. It never changes the
   letter or the price.
 - `getMail` takes the full private `mail_url`, or an id when you use the key that made the piece.
+- `getReceipt(id)` is the signed return receipt as PDF bytes, once a `certified_err` letter's `state` is `receipt_ready`.
+- `listMail({ updatedSince })` lists what changed since then, and `verifyAddress(address)` checks an address first.
 - `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)` cover the rest.
+- Worked examples by task: [docs/examples.md](https://github.com/mailmanapi/mailmanapi-js/blob/main/docs/examples.md).
 
 A failed call throws `MailmanAPIError` with the server's `code`, `status`, `message`, `fix` and `field`. The `fix` says
 what to change:

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "MailmanAPI",
+  "description": "Print and mail API for real US mail. Send letters by USPS First-Class, Certified Mail with an electronic return receipt, Priority Mail or Priority Mail Express, and postcards, from text, HTML or a PDF. Node SDK and command line, REST API, webhooks, delivery tracking and free test keys.",
+  "excludeFolders": ["src", "test", "scripts", "dist"],
+  "rules": [
+    "createMail without send: true makes a free draft. Nothing is mailed or charged until a person opens approval_url and pays, so give approval_url to whoever is paying.",
+    "To mail from code with nobody clicking, pass send: true, max_total_cents and your own idempotencyKey. It needs a live key with \"Send without human approval\" turned on and enough prepaid balance.",
+    "Reuse the same idempotencyKey when you retry the same letter, so it is never mailed twice.",
+    "Amounts are whole US cents. Both addresses must be in the United States.",
+    "Build with a test key (mm_test_...): it runs the same calls for free and nothing is printed or mailed.",
+    "Check webhooks with verifyWebhook on the raw request body, before any JSON parsing.",
+    "In Python, install mailmanapi-sdk and import mailmanapi."
+  ]
+}

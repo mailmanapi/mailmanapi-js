@@ -1,0 +1,265 @@
+# MailmanAPI examples for Node
+
+Print and mail real US letters from an app: USPS Certified Mail with a return receipt, First-Class letters and postcards.
+Every example here runs with a free test key from [mailmanapi.com/account/keys](https://mailmanapi.com/account/keys),
+which does the whole trip on a simulated print partner. Nothing is printed, mailed or charged until you use a live key,
+or someone opens an `approval_url` and pays.
+
+```sh
+npm install mailmanapi
+```
+
+The later examples share these:
+
+```js
+import { MailmanAPI, MailmanAPIError, verifyWebhook } from "mailmanapi";
+import { readFile, writeFile } from "node:fs/promises";
+
+const mailman = new MailmanAPI(); // reads MAILMANAPI_KEY if it is set
+
+const from = { name: "Sam Rivera", line1: "206 Washington St SW", city: "Atlanta", state: "GA", zip: "30334" };
+const to = { name: "R. Okafor", line1: "700 Poplar St", city: "Macon", state: "GA", zip: "31201" };
+```
+
+## Mail an overdue invoice reminder automatically
+
+Your app pays, and nobody clicks anything. Add funds at [mailmanapi.com/account](https://mailmanapi.com/account), create
+a live key, and turn on "Send without human approval" with a monthly cap. The price comes out of your balance.
+
+```js
+async function mailReminder(invoice) {
+  return mailman.createMail({
+    product: "letter",
+    service: "first_class",
+    from,
+    to: invoice.customerAddress,
+    document: {
+      text: `Dear ${invoice.customerName},\n\nInvoice ${invoice.number} for ${invoice.total} was due on ${invoice.dueDate}. ` +
+        `Please send payment, or call us if you have already paid.\n\nSam Rivera`,
+    },
+    reference: invoice.number, // comes back with the letter and in webhooks, and is never printed
+    send: true,
+    max_total_cents: 300,      // refuse to pay more than $3.00
+  }, { idempotencyKey: `invoice-${invoice.number}-reminder` }); // a retry never mails it twice
+}
+
+const reminder = await mailReminder({
+  number: "INV-1042", customerName: "R. Okafor", customerAddress: to, total: "$480.00", dueDate: "November 20, 2026",
+});
+console.log(reminder.id, reminder.state, reminder.total_cents);
+```
+
+Save `reminder.id` on the invoice. You can cancel until `reminder.cancel_until`, 30 minutes after it was sent.
+
+## Let each user pay for their own letter
+
+This needs no key, no account and no payment code. Make a draft on your server and send the user to `approval_url`. They see every
+page and the price, pay by card there, and we mail it.
+
+```js
+const draft = await mailman.createMail({
+  product: "letter",
+  service: "certified",
+  from,
+  to,
+  document: { text: "Dear R. Okafor,\n\nPlease return my security deposit.\n\nSam Rivera" },
+});
+
+console.log(draft.approval_url); // redirect the user here
+console.log(draft.mail_url);     // keep this to read the letter's status later
+```
+
+`mail_url` is private and works without a key: `await mailman.getMail(draft.mail_url)`.
+
+## Send USPS Certified Mail with a return receipt
+
+`certified_err` is Certified Mail with an electronic return receipt: a tracking number, and a PDF of the signature once
+USPS has it.
+
+```js
+const notice = await mailman.createMail({
+  product: "letter",
+  service: "certified_err",
+  from,
+  to,
+  document: { text: "Dear R. Okafor,\n\nThis is formal notice under section 12 of the lease.\n\nSam Rivera" },
+  reference: "Unit 4B notice",
+  send: true,
+  max_total_cents: 1500,
+}, { idempotencyKey: "notice-unit-4b-2026-12" });
+
+const now = await mailman.getMail(notice.id);
+console.log(now.state, now.tracking_number); // the number is there once the letter has gone to print
+```
+
+## Save the signed return receipt as a PDF
+
+```js
+async function saveReceipt(id) {
+  const letter = await mailman.getMail(id);
+  if (letter.state !== "receipt_ready") return false; // not signed for yet, or the receipt isn't in
+  await writeFile(`${id}-receipt.pdf`, await mailman.getReceipt(id));
+  return true;
+}
+
+await saveReceipt(notice.id);
+```
+
+If the letter was refused or nobody picked it up, there is no receipt and `state` becomes `returned`.
+
+## Get a webhook when a letter is delivered
+
+Add your server's address under [Webhooks](https://mailmanapi.com/account/webhooks) and keep the signing secret it shows
+once. `verifyWebhook` needs the raw body, so don't parse the JSON first.
+
+```js
+import express from "express";
+
+const app = express();
+app.post("/hooks/mail", express.raw({ type: "*/*" }), async (req, res) => {
+  let event;
+  try {
+    event = verifyWebhook(req.body, req.headers, process.env.WEBHOOK_SECRET);
+  } catch (err) {
+    console.error(err.message);
+    return res.sendStatus(400);
+  }
+  res.sendStatus(204);
+
+  const { id, state, reference, tracking_number } = event.data;
+  if (event.type === "mail.delivered") console.log(`${reference} was delivered`, tracking_number);
+  if (event.type === "mail.returned") console.log(`${reference} came back`, id, state);
+  if (event.type === "mail.receipt_ready") await saveReceipt(id);
+});
+```
+
+The same event can arrive twice, so skip an `event.id` you have already handled. In a Next.js route handler or a
+Cloudflare Worker, use `verifyWebhook(await request.text(), request.headers, secret)`.
+
+Events: `mail.paid`, `mail.submitted`, `mail.printed`, `mail.mailed`, `mail.in_transit`, `mail.delivered`,
+`mail.receipt_ready`, `mail.returned`, `mail.canceled`, `mail.failed`, `mail.refunded`, `mail.delivery_attempted`,
+`mail.refused`, `mail.unclaimed` and `mail.address_problem`.
+
+## Check on letters from a scheduled job
+
+If you can't take webhooks, ask for what changed since your last run.
+
+```js
+async function changedSince(lastRun) {
+  const letters = [];
+  let cursor;
+  do {
+    const page = await mailman.listMail({ updatedSince: lastRun, limit: 100, cursor });
+    letters.push(...page.mail);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return letters;
+}
+
+for (const letter of await changedSince(new Date(Date.now() - 60 * 60 * 1000))) {
+  console.log(letter.reference, letter.state, letter.tracking_number);
+}
+```
+
+## Mail a letter from your own HTML
+
+Put the CSS in a `<style>` tag and pictures in as `data:` addresses. Nothing loads from outside and scripts don't run. It
+prints on US Letter with 1-inch margins unless your CSS sets others. The addresses print on their own page, so leave no
+space for them.
+
+```js
+const html = `<!doctype html><html><head><style>
+  body { font: 12pt Arial, sans-serif } td { padding: 4pt 12pt 4pt 0 }
+</style></head><body>
+  <h1>Statement</h1>
+  <table><tr><td>Invoice INV-1042</td><td>$480.00</td></tr></table>
+</body></html>`;
+
+const statement = await mailman.createMail({ product: "letter", service: "first_class", from, to, document: { html } });
+console.log(statement.pages, statement.total_cents, statement.approval_url);
+```
+
+## Mail a PDF
+
+Portrait US Letter, up to 10 MB. Use `pdf_url` instead when the file already has a public https link.
+
+```js
+const pdf = await readFile("letter.pdf");
+const fromPdf = await mailman.createMail({
+  product: "letter", service: "certified", from, to,
+  document: { pdf_base64: pdf.toString("base64") },
+});
+console.log(fromPdf.pages, fromPdf.approval_url);
+```
+
+## Send a postcard
+
+The front is a PNG, a JPEG or a one-page PDF. Sizes are `4x6`, `6x9` and `6x11`.
+
+```js
+const front = await readFile("front.png");
+const card = await mailman.createMail({
+  product: "postcard", service: "first_class", options: { size: "4x6" }, from, to,
+  document: { front: { pdf_base64: front.toString("base64") }, back: { text: "We moved! Come see the new shop." } },
+});
+console.log(card.total_cents, card.approval_url);
+```
+
+## Show the price before sending
+
+A quote stores nothing and needs no key.
+
+```js
+const quote = await mailman.quote({ product: "letter", service: "certified_err", pages: 2 });
+console.log(quote.total_cents, quote.line_items);
+```
+
+## Check an address first
+
+A draft runs the same check, so this is for a form where you want to tell the user right away.
+
+```js
+const check = await mailman.verifyAddress(to);
+if (check.status === "undeliverable") console.log(check.message);      // it can't be mailed
+else if (check.status === "corrected") console.log(check.address);     // use this one
+```
+
+## Handle errors and retries
+
+Every error has a `code` to branch on and a `fix` that says what to change. After a timeout or a 5xx, call again with the
+same `idempotencyKey` and body: you get the same letter, never a second one.
+
+```js
+try {
+  await mailman.createMail({ product: "letter", service: "first_class", from,
+    to: { ...to, name: "Test Undeliverable" }, document: { text: "Hello" } });
+} catch (err) {
+  if (!(err instanceof MailmanAPIError)) throw err;
+  if (err.code === "address_undeliverable") console.log("Ask for a better address:", err.message);
+  else if (err.code === "rate_limited") console.log(`Try again in ${err.retryAfter} seconds`);
+  else console.log(err.code, err.fix, err.draft?.approval_url); // with send: true, a person can still pay here
+}
+```
+
+## Cancel a letter
+
+Free for a draft, and for 30 minutes after a letter is paid for. After that it has gone to print.
+
+```js
+const canceled = await mailman.cancel(reminder.id);
+console.log(canceled.state); // "canceled"
+```
+
+## Test without mailing anything
+
+Use a test key, and pick what happens by the recipient's name:
+
+| Recipient name | What happens |
+| --- | --- |
+| Test Delivered | Printed, mailed, in transit, delivered, then the receipt for `certified_err` |
+| Test Returned | Comes back to the sender (Certified and Priority) |
+| Test Undeliverable | The address is refused, so there is no draft |
+| Test Print Failure | The print partner rejects it |
+
+The 30-minute cancel window applies in test mode too. After it, a Certified letter with a return receipt takes about 25
+minutes to reach `receipt_ready`, and your test webhook hears each step.

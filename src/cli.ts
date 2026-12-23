@@ -22,6 +22,7 @@ Commands:
   quote      Price a piece without making a draft
   send       Make a free draft and print its approval link
   get        Read a piece's state, timeline and tracking
+  cancel     Cancel a draft, or a letter within 30 minutes of paying
   balance    Your prepaid balance (needs an API key)
   top-up     The link where you add funds (needs an API key)
   approve    Approve a draft from balance (needs an auto-send key) or a test key
@@ -85,6 +86,10 @@ preview and price, then approve and pay. Nothing is mailed or charged before tha
   get: `Usage: mailmanapi get <mail_url | id> [--token T] [--json]
 
 Reads a piece's state, timeline and tracking. Without an API key, pass the full private mail_url.`,
+
+  cancel: `Usage: mailmanapi cancel <mail_url | id> [--json]
+
+Cancels a draft, or a letter in the 30 minutes after it was paid for. The money goes back.`,
 
   balance: `Usage: mailmanapi balance [--json]
 
@@ -271,6 +276,13 @@ export async function main(argv: string[]): Promise<number> {
       const ref = positionals[0];
       if (!ref) throw new UsageError("get needs the piece's mail_url or id.");
       const piece = await api.getMail(ref, { token: values.token });
+      out(piece, () => printPiece(piece));
+      return 0;
+    }
+    case "cancel": {
+      const ref = positionals[0];
+      if (!ref) throw new UsageError("cancel needs the piece's mail_url or id.");
+      const piece = await api.cancel(ref);
       out(piece, () => printPiece(piece));
       return 0;
     }

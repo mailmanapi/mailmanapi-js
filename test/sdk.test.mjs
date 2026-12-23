@@ -150,3 +150,25 @@ test("parseMailRef and the CLI's address parser", () => {
   assert.deepEqual(parseAddress(JSON.stringify({ organization: "City Hall", ...to, name: undefined }), "--to").organization, "City Hall");
   assert.throws(() => parseAddress("just a name", "--to"));
 });
+
+test("cancel, listMail, getReceipt and verifyAddress hit the right paths, and a receipt that isn't ready is an API error", async () => {
+  const pdf = Buffer.from("%PDF-1.7 receipt");
+  const srv = await mockServer(r => {
+    if (r.url.includes("/cancel")) return { body: piece(srv.url, { state: "canceled" }) };
+    if (r.url.startsWith("/v1/mail?")) return { body: { mail: [piece(srv.url)], next_cursor: null } };
+    if (r.url.includes("early")) return { status: 404, body: { error: { code: "receipt_not_ready", message: "The receipt isn't here yet." } } };
+    if (r.url.includes("/receipt")) return { body: pdf.toString(), headers: { "content-type": "application/pdf" } };
+    if (r.url === "/v1/addresses/verify") return { body: { status: "deliverable", address: to, message: "ok", reason: null } };
+  });
+  try {
+    const api = new MailmanAPI({ baseUrl: srv.url, apiKey: "mm_test_example" });
+    assert.equal((await api.cancel(`${srv.url}/l/mp_abcdefghijklmnopqrst?t=tok`)).state, "canceled");
+    assert.equal((await api.listMail({ limit: 5, updatedSince: new Date("2026-12-23T10:00:00Z") })).next_cursor, null);
+    assert.deepEqual(Buffer.from(await api.getReceipt("mp_abcdefghijklmnopqrst")), pdf);
+    assert.equal((await api.verifyAddress(to)).status, "deliverable");
+    await assert.rejects(api.getReceipt("mp_earlyearlyearlyearly"), e => e instanceof MailmanAPIError && e.code === "receipt_not_ready");
+    assert.deepEqual(srv.requests.slice(0, 4).map(r => `${r.method} ${r.url}`), ["POST /v1/mail/mp_abcdefghijklmnopqrst/cancel?t=tok",
+      "GET /v1/mail?limit=5&updated_since=2026-12-23T10%3A00%3A00.000Z", "GET /v1/mail/mp_abcdefghijklmnopqrst/receipt", "POST /v1/addresses/verify"]);
+    assert.deepEqual(srv.requests[3].body, { address: to });
+  } finally { await srv.close(); }
+});

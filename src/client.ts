@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
-import type { CreateMailRequest, Mailpiece, Products, Quote, QuoteRequest } from "./types.js";
+import type { AddressCheck, CreateMailRequest, Mailpiece, MailPage, PostalAddress, Products, Quote, QuoteRequest } from "./types.js";
 import { VERSION } from "./version.js";
 
 export const DEFAULT_BASE_URL = "https://mailmanapi.com";
@@ -26,6 +26,15 @@ export interface CreateMailOptions {
   foundVia?: string;
   /** A campaign tag (lowercase letters, digits and hyphens, up to 40), sent as `?ref=` so drafts are credited to your app. */
   ref?: string;
+}
+
+export interface ListMailOptions {
+  /** 1 to 100. Default 20. */
+  limit?: number;
+  /** `next_cursor` from the page before. */
+  cursor?: string;
+  /** Only pieces that changed after this time, the latest change first. */
+  updatedSince?: Date | string;
 }
 
 export interface Balance {
@@ -115,6 +124,32 @@ export class MailmanAPI {
     return this.request<Mailpiece>("GET", `/v1/mail/${encodeURIComponent(id)}`, { query: t ? { t } : undefined });
   }
 
+  /** The pieces made with your key, newest first (`GET /v1/mail`). Pass `next_cursor` back as `cursor` until it is null. */
+  listMail(options: ListMailOptions = {}): Promise<MailPage> {
+    const query: Record<string, string> = {};
+    if (options.limit !== undefined) query.limit = String(options.limit);
+    if (options.cursor) query.cursor = options.cursor;
+    if (options.updatedSince) query.updated_since = new Date(options.updatedSince).toISOString();
+    return this.request<MailPage>("GET", "/v1/mail", { query });
+  }
+
+  /** Cancels a draft, or a letter in the 30 minutes after it was paid for (`POST /v1/mail/{id}/cancel`). The money goes back. */
+  cancel(idOrMailUrl: string): Promise<Mailpiece> {
+    const { id, token } = parseMailRef(idOrMailUrl);
+    return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/cancel`, { body: {}, query: token ? { t: token } : undefined });
+  }
+
+  /** The USPS electronic return receipt as PDF bytes, for `certified_err` once `state` is `receipt_ready`. */
+  getReceipt(idOrMailUrl: string): Promise<Uint8Array> {
+    const { id, token } = parseMailRef(idOrMailUrl);
+    return this.request<Uint8Array>("GET", `/v1/mail/${encodeURIComponent(id)}/receipt`, { bytes: true, query: token ? { t: token } : undefined });
+  }
+
+  /** Checks a US address before you draft (`POST /v1/addresses/verify`). Drafting runs the same check. */
+  verifyAddress(address: PostalAddress): Promise<AddressCheck> {
+    return this.request<AddressCheck>("POST", "/v1/addresses/verify", { body: { address } });
+  }
+
   /** The key owner's prepaid balance (`GET /v1/balance`). Needs an API key. */
   getBalance(): Promise<Balance> {
     return this.request<Balance>("GET", "/v1/balance");
@@ -138,11 +173,11 @@ export class MailmanAPI {
   }
 
   private async request<T>(method: string, path: string, init: {
-    body?: unknown; query?: Record<string, string>; headers?: Record<string, string>;
+    body?: unknown; query?: Record<string, string>; headers?: Record<string, string>; bytes?: boolean;
   } = {}): Promise<T> {
     const url = new URL(this.baseUrl + path);
     for (const [k, v] of Object.entries(init.query ?? {})) url.searchParams.set(k, v);
-    const headers: Record<string, string> = { Accept: "application/json", "User-Agent": this.userAgent, ...init.headers };
+    const headers: Record<string, string> = { Accept: init.bytes ? "application/pdf, application/json" : "application/json", "User-Agent": this.userAgent, ...init.headers };
     if (init.body !== undefined) headers["Content-Type"] = "application/json";
     if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
 
@@ -159,6 +194,7 @@ export class MailmanAPI {
     }
 
     const requestId = res.headers.get("request-id") ?? undefined;
+    if (res.ok && init.bytes) return new Uint8Array(await res.arrayBuffer()) as T;
     const text = await res.text();
     let data: unknown;
     try { data = text ? JSON.parse(text) : undefined; } catch { data = undefined; }
