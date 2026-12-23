@@ -92,6 +92,11 @@ export interface CreateMailRequest {
   send?: boolean;
   /** Only with `send`: the most you'll pay for this piece, in cents. Above it nothing is sent (`over_max_total`). */
   max_total_cents?: number;
+  /**
+   * Only with `send`: when we couldn't confirm the address, or a blank such as [Your Name] is still in the text, nothing
+   * is mailed or charged. The call fails with `held_on_warning`, and the error's `draft` has the letter to approve or fix.
+   */
+  hold_on_warning?: boolean;
 }
 
 export interface TimelineEvent {

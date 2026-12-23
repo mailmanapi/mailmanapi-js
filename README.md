@@ -96,6 +96,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
     ...request,
     send: true,
     max_total_cents: 1500, // never pay more than this
+    hold_on_warning: true, // a doubtful address or a blank left in waits as a draft
   }, { idempotencyKey: `invoice-${invoice.id}-reminder` });
   ```
 
