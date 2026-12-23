@@ -9,8 +9,8 @@ needed.
 
 Your program can mail by itself: with a live key and a prepaid balance, `send: true` prints and mails a letter or postcard in
 one call, up to a price you set, and nobody clicks anything. Repeat the call with the same `idempotencyKey` and it never
-mails twice. Or make a draft, which is free and needs no account or key: you get a print preview, the price and an
-`approval_url`, and it is mailed once a person opens that link and pays.
+mails twice. Or your user pays: a draft is free and needs no account or key, and its `approval_url` is a hosted checkout
+page with the print preview and the price. We mail it once they pay there.
 
 ```sh
 npm install mailmanapi
