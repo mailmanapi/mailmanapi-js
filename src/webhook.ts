@@ -59,7 +59,9 @@ export function verifyWebhook(body: string | Uint8Array, headers: HeaderSource, 
   if (typeof body !== "string" && !(body instanceof Uint8Array)) {
     throw new TypeError("verifyWebhook needs the raw request body, not parsed JSON. In Express, use express.raw({ type: \"*/*\" }) on this route.");
   }
-  if (typeof secret !== "string" || !secret.startsWith("whsec_")) {
+  // A placeholder such as "whsec_..." decodes to an empty key, and anyone can sign with that.
+  const key = Buffer.from(typeof secret === "string" && secret.startsWith("whsec_") ? secret.slice("whsec_".length) : "", "base64");
+  if (key.length < 24) {
     throw new TypeError("verifyWebhook needs the webhook's signing secret, which starts with whsec_.");
   }
   const read = (name: string) => {
@@ -72,7 +74,7 @@ export function verifyWebhook(body: string | Uint8Array, headers: HeaderSource, 
   if (!/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > TOLERANCE_SECONDS) {
     throw new WebhookVerificationError("This webhook's time is more than 5 minutes off.");
   }
-  const expected = createHmac("sha256", Buffer.from(secret.slice("whsec_".length), "base64"))
+  const expected = createHmac("sha256", key)
     .update(`${id}.${timestamp}.`).update(body).digest();
   const matches = signature.split(" ").some(part => {
     const [version, value] = part.split(",", 2);

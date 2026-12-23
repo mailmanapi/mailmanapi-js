@@ -104,7 +104,10 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
   app.post("/hooks/mail", express.raw({ type: "*/*" }), (req, res) => {
     let event;
     try { event = verifyWebhook(req.body, req.headers, process.env.WEBHOOK_SECRET); }
-    catch { return res.sendStatus(400); }
+    catch (err) {
+      console.error(err.message);
+      return res.sendStatus(400);
+    }
 
     res.sendStatus(204);
     if (event.type === "mail.receipt_ready") saveReceipt(event.data.id);

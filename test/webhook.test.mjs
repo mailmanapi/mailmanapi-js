@@ -41,3 +41,9 @@ test("it says what's wrong when the body was already parsed or the secret isn't 
   assert.throws(() => verifyWebhook(event, headers(), secret), /raw request body/);
   assert.throws(() => verifyWebhook(body, headers(), undefined), /starts with whsec_/);
 });
+
+test("a placeholder secret is refused, even when the event is signed with the empty key it decodes to", () => {
+  const forged = headers({ k: Buffer.alloc(0) });
+  for (const placeholder of ["whsec_", "whsec_..."]) assert.throws(() => verifyWebhook(body, forged, placeholder), /needs the webhook's signing secret/);
+  assert.throws(() => verifyWebhook(body, headers({ k: Buffer.alloc(23, 1) }), secretOf(Buffer.alloc(23, 1))), /needs the webhook's signing secret/);
+});
