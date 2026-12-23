@@ -72,6 +72,27 @@ console.log(draft.mail_url);     // keep this to read the letter's status later
 
 `mail_url` is private and works without a key: `await mailman.getMail(draft.mail_url)`.
 
+## Let one person pay for many letters at once
+
+Make a draft for each letter, then put up to 100 of them on one hosted checkout page. One card payment covers them all.
+
+```js
+const drafts = [];
+for (const customer of customers) {
+  drafts.push(await mailman.createMail({
+    product: "letter",
+    service: "first_class",
+    from,
+    to: customer.address,
+    document: { text: customer.letter },
+  }));
+}
+
+const order = await mailman.bundleApprovals(drafts.map(d => d.approval_url));
+console.log(order.approval_url); // one page: they check every letter and pay once
+console.log(order.total_cents);
+```
+
 ## Send USPS Certified Mail with a return receipt
 
 `certified_err` is Certified Mail with an electronic return receipt: a tracking number, and a PDF of the signature once

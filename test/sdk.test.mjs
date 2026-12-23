@@ -151,6 +151,18 @@ test("parseMailRef and the CLI's address parser", () => {
   assert.throws(() => parseAddress("just a name", "--to"));
 });
 
+test("bundleApprovals sends every draft's link and returns one checkout page", async () => {
+  const srv = await mockServer(r => r.url === "/v1/approvals/bundle"
+    ? { body: { approval_url: `${srv.url}/b?o=abc`, total_cents: 334, pieces: [{ id: "mp_a", state: "draft", payable: true, card_total_cents: 167 }] } } : undefined);
+  try {
+    const links = [`${srv.url}/l/mp_a/approve?t=1`, `${srv.url}/l/mp_b/approve?t=2`], order = await new MailmanAPI({ baseUrl: srv.url }).bundleApprovals(links);
+    assert.equal(order.approval_url, `${srv.url}/b?o=abc`);
+    assert.equal(order.total_cents, 334);
+    assert.equal(`${srv.requests[0].method} ${srv.requests[0].url}`, "POST /v1/approvals/bundle");
+    assert.deepEqual(srv.requests[0].body, { approval_urls: links });
+  } finally { await srv.close(); }
+});
+
 test("cancel, listMail, getReceipt and verifyAddress hit the right paths, and a receipt that isn't ready is an API error", async () => {
   const pdf = Buffer.from("%PDF-1.7 receipt");
   const srv = await mockServer(r => {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
-import type { AddressCheck, CreateMailRequest, Mailpiece, MailPage, PostalAddress, Products, Quote, QuoteRequest } from "./types.js";
+import type { AddressCheck, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, PostalAddress, Products, Quote, QuoteRequest } from "./types.js";
 import { VERSION } from "./version.js";
 
 export const DEFAULT_BASE_URL = "https://mailmanapi.com";
@@ -137,6 +137,12 @@ export class MailmanAPI {
   cancel(idOrMailUrl: string): Promise<Mailpiece> {
     const { id, token } = parseMailRef(idOrMailUrl);
     return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/cancel`, { body: {}, query: token ? { t: token } : undefined });
+  }
+
+  /** Puts up to 100 drafts on one checkout page, so one person pays for all of them once (`POST /v1/approvals/bundle`).
+   *  Pass each draft's `approval_url` and send them the `approval_url` you get back. */
+  bundleApprovals(approvalUrls: string[]): Promise<ApprovalBundle> {
+    return this.request<ApprovalBundle>("POST", "/v1/approvals/bundle", { body: { approval_urls: approvalUrls } });
   }
 
   /** The USPS electronic return receipt as PDF bytes, for `certified_err` once `state` is `receipt_ready`. */

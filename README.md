@@ -104,6 +104,8 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 
   If it can't be sent, the error's `draft` has the `approval_url` of the draft it made. You can cancel for 30 minutes with
   `mailman.cancel(letter.id)`.
+- One person can pay for up to 100 letters at once: `mailman.bundleApprovals(drafts.map(d => d.approval_url))` returns one
+  hosted checkout page for all of them.
 - To hear about each change, add your server's address under [Webhooks](https://mailmanapi.com/account/webhooks) in your
   account, and check every request with `verifyWebhook`. It needs the raw body, so in Express:
 

@@ -178,3 +178,12 @@ export interface AddressCheck {
   message: string;
   reason: { code: string; fields: string[] } | null;
 }
+
+/** One checkout page for several drafts. */
+export interface ApprovalBundle {
+  /** Where one person checks every draft and pays once. */
+  approval_url: string;
+  /** What the drafts that can be paid for now cost by card, in US cents. */
+  total_cents: number;
+  pieces: { id: string; state: string; payable: boolean; card_total_cents: number }[];
+}
