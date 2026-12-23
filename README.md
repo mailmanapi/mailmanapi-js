@@ -7,8 +7,10 @@ Mailman, the mailing-list software.)
 It prints your letter, puts it in an envelope with postage and mails it by USPS, from $1.67 for one page, with no account
 needed.
 
-Your key can mail a letter in one call, up to a price you set. Or make a draft, which is free and needs no account or key:
-you get a print preview, the price and an `approval_url`, and it is mailed once a person opens that link and pays.
+Your program can mail by itself: with a live key and a prepaid balance, `send: true` prints and mails a letter or postcard in
+one call, up to a price you set, and nobody clicks anything. Repeat the call with the same `idempotencyKey` and it never
+mails twice. Or make a draft, which is free and needs no account or key: you get a print preview, the price and an
+`approval_url`, and it is mailed once a person opens that link and pays.
 
 ```sh
 npm install mailmanapi
@@ -147,7 +149,8 @@ try {
 
 MailmanAPI's MCP server is hosted at `https://mailmanapi.com/mcp` with no sign-in. If your app can add a server by URL,
 use that. If it only runs local commands, use `npx -y mailmanapi mcp`, which passes each message to the hosted server
-unchanged and writes the answers back over stdio. Either way the agent gets the same tools: `list_mail_types`,
+unchanged and writes the answers back over stdio. The same server is also a package of its own,
+[postal-mail-mcp](https://github.com/mailmanapi/postal-mail-mcp). Either way the agent gets the same tools: `list_mail_types`,
 `quote_mail`, `send_mail`, `get_mail`, `list_mail`, `cancel_mail`, `verify_address`, `get_balance`, `approve_mail` and
 `bundle_approvals`.
 
