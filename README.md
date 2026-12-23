@@ -4,8 +4,8 @@ Send real US letters, Certified Mail and postcards from Node, the command line o
 [MailmanAPI](https://mailmanapi.com). This package is the SDK and CLI, plus a stdio MCP server. (Not related to GNU
 Mailman, the mailing-list software.)
 
-A draft is free and needs no account or key. You get a print preview, the price and an `approval_url`. Nothing is
-mailed or charged until a person opens that link, checks it over and pays.
+Your key can mail a letter in one call, up to a price you set. Or make a draft, which is free and needs no account or key:
+you get a print preview, the price and an `approval_url`, and it is mailed once a person opens that link and pays.
 
 ```sh
 npm install mailmanapi
@@ -180,7 +180,8 @@ endpoints. Logs go to stderr only.
 ## How approval and payment work
 
 1. A draft (`send`, `createMail`, the `send_mail` tool) is free. It returns `approval_url` and `mail_url`.
-2. The person opens `approval_url`, looks over the preview and price, and pays there.
+2. The person opens `approval_url`, looks over the preview and price, and pays there. Or your program adds `send: true`
+   and pays from your balance, with no draft to approve.
 3. Approval starts a 30-minute hold. Cancel before `cancel_until` and nothing is charged. After the hold we check the
    piece, charge for it and send it to print.
 4. `mail_url` shows the timeline, any USPS tracking and, for `certified_err`, the return receipt.
