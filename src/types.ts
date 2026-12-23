@@ -79,6 +79,16 @@ export interface CreateMailRequest {
   notify_email?: string;
   /** In a few words, who you are and how you found MailmanAPI. Never changes the letter or the price. */
   found_via?: string;
+  /** Your own label for the piece (an invoice, matter or unit number), up to 40 characters. Never printed. */
+  reference?: string;
+  /**
+   * Mail it in this one call, paid from your prepaid balance. Needs a live key whose owner turned on "Send without
+   * human approval" with a monthly cap; a test key runs it for free. Pass `idempotencyKey` with it. You can cancel
+   * until `cancel_until`, 30 minutes later.
+   */
+  send?: boolean;
+  /** Only with `send`: the most you'll pay for this piece, in cents. Above it nothing is sent (`over_max_total`). */
+  max_total_cents?: number;
 }
 
 export interface TimelineEvent {

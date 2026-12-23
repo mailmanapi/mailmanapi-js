@@ -93,8 +93,14 @@ export class MailmanAPI {
   /**
    * Makes a free draft (`POST /v1/mail`). Nothing is mailed or charged until a person opens `approval_url`, checks
    * the preview and price, and approves and pays.
+   *
+   * With `send: true` it is mailed in this one call, from your prepaid balance. That needs your own `idempotencyKey`:
+   * a key made up for each call would let a retry mail, and pay for, a second letter.
    */
-  createMail(request: CreateMailRequest, options: CreateMailOptions = {}): Promise<Mailpiece> {
+  async createMail(request: CreateMailRequest, options: CreateMailOptions = {}): Promise<Mailpiece> {
+    if (request.send && !options.idempotencyKey) {
+      throw new TypeError("createMail with send: true needs an idempotencyKey, such as `invoice-${id}-reminder`, so a retry never mails the letter twice.");
+    }
     const body: CreateMailRequest = { ...request };
     if (options.foundVia && body.found_via === undefined) body.found_via = options.foundVia;
     const idempotencyKey = options.idempotencyKey ?? newIdempotencyKey();
@@ -165,7 +171,7 @@ export class MailmanAPI {
       throw new MailmanAPIError({
         code: err.code, status: res.status, message: err.message ?? err.code, fix: err.fix, field: err.field,
         reason: err.reason, retryAfter: err.retry_after ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
-        requestId: err.request_id ?? requestId, body: data,
+        requestId: err.request_id ?? requestId, draft: err.draft, body: data,
       });
     }
     throw new MailmanAPIError({ code: "http_error", status: res.status, requestId, body: text.slice(0, 2000),

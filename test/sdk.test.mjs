@@ -40,6 +40,29 @@ test("createMail sends the API's body, a generated Idempotency-Key, found_via, r
   } finally { await srv.close(); }
 });
 
+test("send: true goes out in one call with the caller's own key, and an unsent draft comes back on the error", async () => {
+  let refuse = false;
+  const srv = await mockServer(() => refuse
+    ? { status: 409, body: { error: { code: "insufficient_balance", message: "The prepaid balance is too low.", fix: "Top up.", field: null,
+      draft: { id: "mp_abcdefghijklmnopqrst", approval_url: "https://mailmanapi.com/l/x/approve?t=tok", approval_hash: "a".repeat(64), total_cents: 1316 } } } }
+    : { status: 201, body: piece(srv.url, { state: "paid", approval_url: null }) });
+  try {
+    const api = new MailmanAPI({ baseUrl: srv.url, apiKey: "mm_test_x" });
+    const request = { product: "letter", service: "certified_err", to, from, document: { text: "Hello" }, send: true, max_total_cents: 1500 };
+    await assert.rejects(api.createMail(request), /needs an idempotencyKey/);
+    assert.equal(srv.requests.length, 0);
+    assert.equal((await api.createMail(request, { idempotencyKey: "invoice-1042-reminder" })).state, "paid");
+    assert.equal(srv.requests[0].headers["idempotency-key"], "invoice-1042-reminder");
+    assert.deepEqual(srv.requests[0].body, request);
+    refuse = true;
+    await assert.rejects(api.createMail(request, { idempotencyKey: "invoice-1043-reminder" }), err => {
+      assert.equal(err.code, "insufficient_balance");
+      assert.match(err.draft.approval_url, /approve/);
+      return true;
+    });
+  } finally { await srv.close(); }
+});
+
 test("quote, listMailTypes and getMail hit the right paths; getMail by mail_url sends the token", async () => {
   const srv = await mockServer(r => {
     if (r.url === "/v1/products") return { body: { products: [] } };

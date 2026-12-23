@@ -1,3 +1,12 @@
+/** The saved draft, when `createMail` with `send: true` made it but couldn't send it. */
+export interface UnsentDraft {
+  id: string;
+  /** Give this to a person to pay by card, or fix the cause and repeat the same call. */
+  approval_url: string;
+  approval_hash: string;
+  total_cents: number;
+}
+
 /** The error body the API sends: every error says how to fix the call. */
 export interface ApiErrorBody {
   code: string;
@@ -7,6 +16,7 @@ export interface ApiErrorBody {
   reason?: { code: string; fields: string[] };
   retry_after?: number;
   request_id?: string;
+  draft?: UnsentDraft;
   [key: string]: unknown;
 }
 
@@ -24,11 +34,13 @@ export class MailmanAPIError extends Error {
   readonly retryAfter?: number;
   /** Give this to support@mailmanapi.com to find the request. */
   readonly requestId?: string;
+  /** After `send: true`: the draft that was made and not sent. */
+  readonly draft?: UnsentDraft;
   readonly body?: unknown;
 
   constructor(init: {
     code: string; status: number; message: string; fix?: string; field?: string | null;
-    reason?: { code: string; fields: string[] }; retryAfter?: number; requestId?: string; body?: unknown; cause?: unknown;
+    reason?: { code: string; fields: string[] }; retryAfter?: number; requestId?: string; draft?: UnsentDraft; body?: unknown; cause?: unknown;
   }) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });
     this.name = "MailmanAPIError";
@@ -39,6 +51,7 @@ export class MailmanAPIError extends Error {
     this.reason = init.reason;
     this.retryAfter = init.retryAfter;
     this.requestId = init.requestId;
+    if (init.draft) this.draft = init.draft;
     this.body = init.body;
   }
 }

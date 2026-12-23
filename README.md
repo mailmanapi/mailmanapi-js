@@ -83,6 +83,18 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 
 - `createMail` sends an `Idempotency-Key`. It makes one per call unless you pass `{ idempotencyKey }`. To retry a draft
   safely, pass the same key again: the same key and body return the same piece instead of a second one.
+- To mail with nobody clicking, add `send: true`. It needs a key whose owner turned on "Send without human approval"
+  with a monthly cap, and your own `idempotencyKey`. The price comes out of your prepaid balance:
+
+  ```js
+  const letter = await mailman.createMail({
+    ...request,
+    send: true,
+    max_total_cents: 1500, // never pay more than this
+  }, { idempotencyKey: `invoice-${invoice.id}-reminder` });
+  ```
+
+  If it can't be sent, the error's `draft` has the `approval_url` of the draft it made. You can cancel for 30 minutes.
 - `foundVia` is sent as `found_via`: a few words on who you are and how you found MailmanAPI. It never changes the
   letter or the price.
 - `getMail` takes the full private `mail_url`, or an id when you use the key that made the piece.
