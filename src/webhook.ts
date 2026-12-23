@@ -1,0 +1,85 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { MailState, Product, Service } from "./types.js";
+
+/** One change to a letter made with your keys. It says what happened, never who the letter is for or what it says. */
+export interface MailEvent {
+  /** The same on every retry, so skip an id you have already handled. */
+  id: string;
+  type:
+    | "mail.paid" | "mail.submitted" | "mail.printed" | "mail.mailed" | "mail.in_transit" | "mail.delivered"
+    | "mail.receipt_ready" | "mail.returned" | "mail.canceled" | "mail.failed" | "mail.refunded"
+    | "mail.delivery_attempted" | "mail.refused" | "mail.unclaimed" | "mail.address_problem";
+  /** When it happened. */
+  timestamp: string;
+  mode: "test" | "live";
+  data: {
+    /** The letter: pass it to `getMail` for the rest. */
+    id: string;
+    /** Counts up within one letter and can skip numbers. Events can arrive out of order; this puts them right. */
+    sequence: number;
+    /** The letter's state at this event. After a refund it stays what it was, such as `canceled`. */
+    state: MailState;
+    product: Product;
+    service: Service;
+    reference: string | null;
+    tracking_number: string | null;
+    /** Set when this is a free replacement: the letter it replaces. */
+    reprint_of: string | null;
+  };
+}
+
+/** What "Send a test event" sends. */
+export interface TestEvent {
+  id: string;
+  type: "webhook.test";
+  timestamp: string;
+  mode: "test" | "live";
+  data: Record<string, unknown>;
+}
+
+export type WebhookEvent = MailEvent | TestEvent;
+
+/** The request isn't one we signed with this secret, or it is too old. Answer 400 and do nothing else. */
+export class WebhookVerificationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WebhookVerificationError";
+  }
+}
+
+type HeaderSource = { get(name: string): string | null } | Record<string, string | string[] | undefined>;
+
+const TOLERANCE_SECONDS = 300;
+
+/**
+ * Checks that a webhook came from MailmanAPI and returns its event. `body` is the raw request body, before any JSON
+ * parsing. `secret` is the webhook's `whsec_...` signing secret. Throws a WebhookVerificationError when it doesn't match.
+ */
+export function verifyWebhook(body: string | Uint8Array, headers: HeaderSource, secret: string): WebhookEvent {
+  if (typeof body !== "string" && !(body instanceof Uint8Array)) {
+    throw new TypeError("verifyWebhook needs the raw request body, not parsed JSON. In Express, use express.raw({ type: \"*/*\" }) on this route.");
+  }
+  if (typeof secret !== "string" || !secret.startsWith("whsec_")) {
+    throw new TypeError("verifyWebhook needs the webhook's signing secret, which starts with whsec_.");
+  }
+  const read = (name: string) => {
+    if (typeof headers.get === "function") return (headers as { get(name: string): string | null }).get(name) ?? undefined;
+    const value = (headers as Record<string, string | string[] | undefined>)[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const id = read("webhook-id"), timestamp = read("webhook-timestamp"), signature = read("webhook-signature");
+  if (!id || !timestamp || !signature) throw new WebhookVerificationError("This request has no webhook signature.");
+  if (!/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > TOLERANCE_SECONDS) {
+    throw new WebhookVerificationError("This webhook's time is more than 5 minutes off.");
+  }
+  const expected = createHmac("sha256", Buffer.from(secret.slice("whsec_".length), "base64"))
+    .update(`${id}.${timestamp}.`).update(body).digest();
+  const matches = signature.split(" ").some(part => {
+    const [version, value] = part.split(",", 2);
+    if (version !== "v1" || !value) return false;
+    const given = Buffer.from(value, "base64");
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+  if (!matches) throw new WebhookVerificationError("This webhook's signature doesn't match your signing secret.");
+  return JSON.parse(typeof body === "string" ? body : Buffer.from(body).toString("utf8")) as WebhookEvent;
+}

@@ -95,6 +95,24 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
   ```
 
   If it can't be sent, the error's `draft` has the `approval_url` of the draft it made. You can cancel for 30 minutes.
+- To hear about each change, add your server's address under [Webhooks](https://mailmanapi.com/account/webhooks) in your
+  account, and check every request with `verifyWebhook`. It needs the raw body, so in Express:
+
+  ```js
+  import { verifyWebhook } from "mailmanapi";
+
+  app.post("/hooks/mail", express.raw({ type: "*/*" }), (req, res) => {
+    let event;
+    try { event = verifyWebhook(req.body, req.headers, process.env.WEBHOOK_SECRET); }
+    catch { return res.sendStatus(400); }
+
+    res.sendStatus(204);
+    if (event.type === "mail.receipt_ready") saveReceipt(event.data.id);
+  });
+  ```
+
+  Anywhere a request is a `Request`, pass `await request.text()` and `request.headers`. The same event can come twice:
+  skip an `event.id` you have already handled.
 - `foundVia` is sent as `found_via`: a few words on who you are and how you found MailmanAPI. It never changes the
   letter or the price.
 - `getMail` takes the full private `mail_url`, or an id when you use the key that made the piece.
