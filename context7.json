@@ -1,8 +1,13 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
-  "projectTitle": "MailmanAPI",
+  "projectTitle": "MailmanAPI Print & Mail API: USPS Letters, Certified Mail, Postcards",
   "description": "Print and mail API for real US mail. Send letters by USPS First-Class, Certified Mail with an electronic return receipt, Priority Mail or Priority Mail Express, and postcards, from text, HTML or a PDF. Node SDK and command line, REST API, webhooks, delivery tracking and free test keys.",
-  "excludeFolders": ["src", "test", "scripts", "dist"],
+  "excludeFolders": [
+    "src",
+    "test",
+    "scripts",
+    "dist"
+  ],
   "rules": [
     "createMail without send: true makes a free draft. Nothing is mailed or charged until a person opens approval_url and pays, so give approval_url to whoever is paying.",
     "To mail from code with nobody clicking, pass send: true, max_total_cents and your own idempotencyKey. It needs a live key with \"Send without human approval\" turned on and enough prepaid balance.",
