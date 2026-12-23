@@ -33,8 +33,11 @@ export interface DocumentSource {
   pdf_base64?: string;
 }
 
-/** Letters use `text` or `pdf_base64`. Postcards use `front` (a picture or one-page PDF in `pdf_base64`) and `back`. */
+/** Letters use `text`, `html` or `pdf_base64`. Postcards use `front` (a picture or one-page PDF in `pdf_base64`) and `back`. */
 export interface MailDocument extends DocumentSource {
+  /** A letter as HTML, up to 2 MB, printed on US Letter. Pictures and fonts go in as data: addresses, CSS in a <style> tag;
+   *  scripts don't run. Leave no space for the addresses. */
+  html?: string;
   front?: DocumentSource;
   back?: DocumentSource;
 }

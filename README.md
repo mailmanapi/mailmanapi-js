@@ -33,8 +33,9 @@ npx mailmanapi send --service certified_err \
 It prints the price, the `approval_url` to open, and the `mail_url` where you follow the piece. Use your own addresses:
 the ones above are public buildings that pass the address check.
 
-`--file` takes a `.txt` letter body or a `.pdf` to mail as is (portrait US Letter). `--text "..."` works too. Write the
-letter from the greeting on; we add the date and both addresses.
+`--file` takes a `.txt` letter body, or an `.html` or `.pdf` page to mail as is (portrait US Letter, with any pictures and
+fonts inside the HTML). `--text "..."` works too. For text, write the letter from the greeting on; we add the date and both
+addresses.
 
 Other commands:
 

@@ -71,7 +71,7 @@ preview and price, then approve and pay. Nothing is mailed or charged before tha
                        (name, organization, line1, line2, city, state, zip), or @file.json
   --from ADDRESS       Your return address, the same way. Certified Mail needs a full one.
   --text TEXT          The letter body, from the greeting on. We add the sender, date and recipient.
-  --file FILE          A .txt letter body, or a .pdf to mail as is ("-" reads text from stdin)
+  --file FILE          A .txt letter body, or an .html or .pdf page to mail as is ("-" reads text from stdin)
   --product P          letter (default) or postcard
   --front FILE         Postcard front: a PNG, JPEG or one-page PDF
   --size S             Postcard size: 4x6, 6x9 or 6x11 (postcard back: --text or --file)
@@ -236,12 +236,16 @@ export async function main(argv: string[]): Promise<number> {
     case "send": {
       if (!values.to || !values.from) throw new UsageError("send needs --to and --from. See mailmanapi send --help.");
       const document: MailDocument = {};
-      const body = (): { text?: string; pdf_base64?: string } => {
+      const body = (): { text?: string; html?: string; pdf_base64?: string } => {
         if (values.text !== undefined && values.file) throw new UsageError("Give --text or --file, not both.");
         if (values.text !== undefined) return { text: values.text };
-        if (!values.file) throw new UsageError("send needs the letter: --text \"...\" or --file letter.txt (or .pdf).");
+        if (!values.file) throw new UsageError("send needs the letter: --text \"...\" or --file letter.txt (or .html or .pdf).");
         const bytes = readFileArg(values.file);
-        return isPdf(values.file, bytes) ? { pdf_base64: bytes.toString("base64") } : { text: bytes.toString("utf8") };
+        if (isPdf(values.file, bytes)) return { pdf_base64: bytes.toString("base64") };
+        const text = bytes.toString("utf8");
+        if (!/\.html?$/i.test(values.file) && !/^\s*<(?:!doctype html|html)\b/i.test(text)) return { text };
+        if (product === "postcard") throw new UsageError("A postcard back takes text or a PDF, not HTML.");
+        return { html: text };
       };
       if (product === "postcard") {
         if (!values.front) throw new UsageError("A postcard needs --front (a PNG, JPEG or one-page PDF).");

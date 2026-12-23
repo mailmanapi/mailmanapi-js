@@ -1,6 +1,6 @@
 {
   "name": "mailmanapi",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "mcpName": "com.mailmanapi/mailmanapi",
   "description": "Send real US letters, Certified Mail and postcards from code or an AI agent: SDK, CLI and stdio MCP server for MailmanAPI. Your key can mail a letter in one call, or make a free draft for a person to check and pay.",
   "license": "MIT",
