@@ -206,6 +206,8 @@ endpoints. Logs go to stderr only.
 
 If the person won't see your chat, add `notify_email` to the draft and we email them the link.
 
+There is no daily or monthly limit on letters.
+
 ## API keys (optional)
 
 You don't need a key to quote or draft. Sign in at [mailmanapi.com/account](https://mailmanapi.com/account) to create

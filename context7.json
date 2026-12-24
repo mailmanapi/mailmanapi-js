@@ -15,6 +15,7 @@
     "Amounts are whole US cents. Both addresses must be in the United States.",
     "Build with a test key (mm_test_...): it runs the same calls for free and nothing is printed or mailed.",
     "Check webhooks with verifyWebhook on the raw request body, before any JSON parsing.",
+    "There is no daily or monthly limit on letters. One approval page takes up to 100 letters (bundleApprovals).",
     "In Python, install mailmanapi-sdk and import mailmanapi."
   ]
 }
