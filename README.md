@@ -59,6 +59,7 @@ Add `--json` to any command for the API's own JSON, and `--help` for every optio
 Services: `first_class`, `certified`, `certified_err` (Certified with an electronic return receipt), `priority` and
 `priority_express` for letters; `first_class` for postcards (`--product postcard --size 4x6 --front picture.png
 --text "..."`). Prices: [mailmanapi.com/rates](https://mailmanapi.com/rates).
+USPS has no electronic return receipt for U.S. territories (such as Puerto Rico) and military addresses. Use `certified` there.
 
 ## From code
 
