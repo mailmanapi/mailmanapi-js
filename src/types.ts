@@ -20,9 +20,10 @@ export interface PostalAddress {
   zip: string;
 }
 
-/** Letters take `color` and `duplex`; postcards take only `size`, which they require. */
+/** Letters take `color` and print one-sided; postcards take only `size`, which they require. */
 export interface MailOptions {
   color?: boolean;
+  /** @deprecated Letters print one-sided. Leave this out: `true` is refused. */
   duplex?: boolean;
   size?: PostcardSize;
 }
