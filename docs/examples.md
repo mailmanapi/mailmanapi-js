@@ -263,7 +263,7 @@ same `idempotencyKey` and body: you get the same letter, never a second one. A k
 ```js
 try {
   await mailman.createMail({ product: "letter", service: "first_class", from,
-    to: { ...to, name: "Test Undeliverable" }, document: { text: "Hello" } });
+    to: { ...to, name: "Test Address Refused" }, document: { text: "Hello" } });
 } catch (err) {
   if (!(err instanceof MailmanAPIError)) throw err;
   if (err.code === "address_undeliverable") console.log("Ask for a better address:", err.message);
@@ -289,7 +289,8 @@ Use a test key, and pick what happens by the recipient's name:
 | --- | --- |
 | Test Delivered | Printed, mailed, in transit, delivered, then the receipt for `certified_err` |
 | Test Returned | Comes back to the sender (Certified and Priority) |
-| Test Undeliverable | The address is refused, so there is no draft |
+| Test Undeliverable | A draft with `address_warning`: the street could not be found. Sent anyway, Certified and Priority come back as `returned` |
+| Test Address Refused | The address is refused, so there is no draft |
 | Test Print Failure | The print partner rejects it |
 
 The 30-minute cancel window applies in test mode too. After it, a Certified letter with a return receipt takes about 25

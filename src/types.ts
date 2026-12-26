@@ -207,6 +207,26 @@ export interface NewWebhook extends Webhook {
   secret: string;
 }
 
+/** What your server answered to a test event. `status_code` is null when it didn't answer. */
+export interface WebhookTest {
+  event_id: string;
+  delivered: boolean;
+  status_code: number | null;
+}
+
+/** One event we sent, or are still trying to send. */
+export interface WebhookDelivery {
+  event_id: string | null;
+  type: string | null;
+  mail_id: string;
+  happened_at: string;
+  attempts: number;
+  status_code: number | null;
+  delivered_at: string | null;
+  failed_at: string | null;
+  next_at: string | null;
+}
+
 export interface AddressCheck {
   /** `corrected`: `address` has the fix. `unconfirmed`: it can still be mailed. `undeliverable`: it can't, and `message` says why. */
   status: "deliverable" | "corrected" | "unconfirmed" | "undeliverable";

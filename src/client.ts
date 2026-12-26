@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
-import type { AddressCheck, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook } from "./types.js";
+import type { AddressCheck, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
 import { VERSION } from "./version.js";
 
 export const DEFAULT_BASE_URL = "https://mailmanapi.com";
@@ -150,8 +150,35 @@ export class MailmanAPI {
 
   /** The USPS electronic return receipt as PDF bytes, for `certified_err` once `state` is `receipt_ready`. */
   getReceipt(idOrMailUrl: string): Promise<Uint8Array> {
+    return this.file(idOrMailUrl, "receipt");
+  }
+
+  /** The mailing record as PDF bytes: the letter, both addresses, the payment, every USPS scan, and the return receipt once
+   *  there is one. It is there from the draft on and grows as the piece moves. */
+  getRecord(idOrMailUrl: string): Promise<Uint8Array> {
+    return this.file(idOrMailUrl, "record");
+  }
+
+  /** The piece as it will print, as PDF bytes. It is there as soon as the draft is. */
+  getPreview(idOrMailUrl: string): Promise<Uint8Array> {
+    return this.file(idOrMailUrl, "preview");
+  }
+
+  /** One page of the piece as a PNG, to show in your app. Pages start at 1; 0 is the address sheet, when `proof.pages` has one. */
+  getPageImage(idOrMailUrl: string, page = 1): Promise<Uint8Array> {
+    return this.file(idOrMailUrl, `pages/${page}.png`);
+  }
+
+  /** Sets your own reference on a piece, before or after it is paid. `null` clears it. It is never printed. */
+  setReference(idOrMailUrl: string, reference: string | null): Promise<Mailpiece> {
     const { id, token } = parseMailRef(idOrMailUrl);
-    return this.request<Uint8Array>("GET", `/v1/mail/${encodeURIComponent(id)}/receipt`, { bytes: true, query: token ? { t: token } : undefined });
+    return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/reference`, { body: { reference }, query: token ? { t: token } : undefined });
+  }
+
+  /** A First-Class draft of the same letter, addressed to its sender. It has its own price and approval. */
+  createSampleCopy(idOrMailUrl: string): Promise<Mailpiece> {
+    const { id, token } = parseMailRef(idOrMailUrl);
+    return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/sample`, { query: token ? { t: token } : undefined });
   }
 
   /** Checks a US address before you draft (`POST /v1/addresses/verify`). It needs no name. Drafting runs the same check. */
@@ -211,6 +238,31 @@ export class MailmanAPI {
   /** Stops a webhook and removes it (`DELETE /v1/webhooks/{id}`). */
   deleteWebhook(id: string): Promise<Webhook> {
     return this.request<Webhook>("DELETE", `/v1/webhooks/${encodeURIComponent(id)}`);
+  }
+
+  /** Sends a signed test event to your server now, and says what it answered. */
+  testWebhook(id: string): Promise<WebhookTest> {
+    return this.request<WebhookTest>("POST", `/v1/webhooks/${encodeURIComponent(id)}/test`);
+  }
+
+  /** What we sent lately, what your server answered, and when we try again. */
+  async listWebhookDeliveries(id: string): Promise<WebhookDelivery[]> {
+    return (await this.request<{ deliveries: WebhookDelivery[] }>("GET", `/v1/webhooks/${encodeURIComponent(id)}/deliveries`)).deliveries;
+  }
+
+  /** Starts a paused webhook again and sends every event of the last 30 days that your server hasn't taken. */
+  resumeWebhook(id: string): Promise<Webhook> {
+    return this.request<Webhook>("POST", `/v1/webhooks/${encodeURIComponent(id)}/resume`);
+  }
+
+  /** A new signing secret, shown once. For 24 hours events carry a signature from the old one too. */
+  rotateWebhookSecret(id: string): Promise<NewWebhook> {
+    return this.request<NewWebhook>("POST", `/v1/webhooks/${encodeURIComponent(id)}/rotate`);
+  }
+
+  private file(idOrMailUrl: string, path: string): Promise<Uint8Array> {
+    const { id, token } = parseMailRef(idOrMailUrl);
+    return this.request<Uint8Array>("GET", `/v1/mail/${encodeURIComponent(id)}/${path}`, { bytes: true, query: token ? { t: token } : undefined });
   }
 
   private async request<T>(method: string, path: string, init: {
