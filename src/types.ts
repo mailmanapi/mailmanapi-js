@@ -36,11 +36,14 @@ export interface DocumentSource {
   pdf_url?: string;
 }
 
-/** Letters use `text`, `html`, `pdf_base64` or `pdf_url`. Postcards use `front` (a picture or one-page PDF) and `back`. */
+/** Letters use `text`, `html`, `docx_base64`, `pdf_base64` or `pdf_url`. Postcards use `front` (a picture or one-page PDF) and `back`. */
 export interface MailDocument extends DocumentSource {
   /** A letter as HTML, up to 2 MB, printed on US Letter. Pictures and fonts go in as data: addresses, CSS in a <style> tag;
    *  scripts don't run. Leave no space for the addresses. */
   html?: string;
+  /** A letter as a Word file (.docx, also .doc, .rtf or .odt), up to 10 MB. It prints as it looks in Word; `preview_url` shows the pages.
+   *  Open tracked changes print as accepted. */
+  docx_base64?: string;
   /** Up to 10 files to print behind a letter, in this order: PDFs or photos (JPEG, PNG, HEIC, WebP). They count as pages. */
   attachments?: ({ pdf_base64: string } | { pdf_url: string })[];
   front?: DocumentSource;

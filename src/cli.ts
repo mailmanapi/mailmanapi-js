@@ -80,7 +80,7 @@ mails nothing) and your own --idempotency-key, so running it again never mails i
                        (name, organization, line1, line2, city, state, zip), or @file.json
   --from ADDRESS       Your return address, the same way. Certified Mail needs a full one.
   --text TEXT          The letter body, from the greeting on. We add the sender, date and recipient.
-  --file FILE          A .txt letter body, or an .html or .pdf page to mail as is ("-" reads text from stdin)
+  --file FILE          A .txt letter body, or a Word file, .html or .pdf to mail as is ("-" reads text from stdin)
   --attach FILE        A PDF or photo to print behind the letter. Give it again for more, up to 10
   --send-date DAY      The day it goes to USPS, such as 2027-01-20, up to 180 days ahead
   --product P          letter (default) or postcard
@@ -176,6 +176,7 @@ export function parseAddress(value: string, flag: string): PostalAddress {
 function readFileArg(path: string): Buffer {
   return path === "-" ? readFileSync(0) : readFileSync(path);
 }
+const isWord = (path: string) => /\.(docx?|rtf|odt)$/i.test(path);
 const isPdf = (path: string, bytes: Buffer) => /\.pdf$/i.test(path) || bytes.subarray(0, 5).toString() === "%PDF-";
 
 function printPiece(piece: Mailpiece) {
@@ -258,6 +259,7 @@ export async function main(argv: string[]): Promise<number> {
     case "quote": {
       const req: QuoteRequest = { product, service: needService(), ...(options ? { options } : {}) };
       if (product === "letter") {
+        if (values.file && isWord(values.file)) throw new UsageError("A Word file's pages are counted when the draft is made. mailmanapi send makes one for free and prints its price.");
         if (values.file) req.document = { pdf_base64: readFileArg(values.file).toString("base64") };
         else req.pages = values.pages ? Number(values.pages) : 1;
       }
@@ -268,12 +270,16 @@ export async function main(argv: string[]): Promise<number> {
     case "send": {
       if (!values.to || !values.from) throw new UsageError("send needs --to and --from. See mailmanapi send --help.");
       const document: MailDocument = {};
-      const body = (): { text?: string; html?: string; pdf_base64?: string } => {
+      const body = (): { text?: string; html?: string; docx_base64?: string; pdf_base64?: string } => {
         if (values.text !== undefined && values.file) throw new UsageError("Give --text or --file, not both.");
         if (values.text !== undefined) return { text: values.text };
-        if (!values.file) throw new UsageError("send needs the letter: --text \"...\" or --file letter.txt (or .html or .pdf).");
+        if (!values.file) throw new UsageError("send needs the letter: --text \"...\" or --file letter.txt (or .docx, .html or .pdf).");
         const bytes = readFileArg(values.file);
         if (isPdf(values.file, bytes)) return { pdf_base64: bytes.toString("base64") };
+        if (isWord(values.file)) {
+          if (product === "postcard") throw new UsageError("A postcard back takes text or a PDF, not a Word file.");
+          return { docx_base64: bytes.toString("base64") };
+        }
         const text = bytes.toString("utf8");
         if (!/\.html?$/i.test(values.file) && !/^\s*<(?:!doctype html|html)\b/i.test(text)) return { text };
         if (product === "postcard") throw new UsageError("A postcard back takes text or a PDF, not HTML.");

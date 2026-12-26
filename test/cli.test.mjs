@@ -31,6 +31,7 @@ test("send --file: a page of HTML goes as html, words as text, a PDF as a PDF", 
     assert.deepEqual(await send("letter.html", page), { html: page });
     assert.deepEqual(await send("letter", "\n<!DOCTYPE html><p>Hi</p>"), { html: "\n<!DOCTYPE html><p>Hi</p>" });
     assert.deepEqual(await send("letter.txt", "Dear R. Okafor,\n\nx < y"), { text: "Dear R. Okafor,\n\nx < y" });
+    assert.deepEqual(await send("Letter.docx", "PK"), { docx_base64: Buffer.from("PK").toString("base64") });
     assert.deepEqual(await send("letter.pdf", "%PDF-1.4"), { pdf_base64: Buffer.from("%PDF-1.4").toString("base64") });
   } finally { await srv.close(); }
 });

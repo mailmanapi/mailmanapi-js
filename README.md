@@ -77,8 +77,8 @@ npx mailmanapi send --service certified_err \
 It prints the price, the `approval_url` to open, and the `mail_url` where you follow the piece. Use your own addresses:
 the ones above are public buildings that pass the address check.
 
-`--file` takes a `.txt` letter body, or an `.html` or `.pdf` page to mail as is (portrait US Letter, with any pictures and
-fonts inside the HTML). `--text "..."` works too. For text, write the letter from the greeting on; we add the date and both
+`--file` takes a `.txt` letter body, or a Word file, `.html` or `.pdf` to mail as is (portrait US Letter, with any pictures
+and fonts inside the HTML). `--text "..."` works too. For text, write the letter from the greeting on; we add the date and both
 addresses.
 
 Other commands:
@@ -148,6 +148,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
   `mailman.cancel(letter.id)`.
 - For mail that goes out on a day, add `send_date: "2027-01-20"`, up to 180 days ahead. It is paid when you send it, and you
   can cancel until it prints, the mailing day before, and get everything back.
+- `document: { docx_base64 }` mails a Word file as it looks in Word, with its letterhead, pictures and tables.
 - `document: { text, attachments: [{ pdf_base64 }] }` prints an invoice, a contract or a photo behind the letter.
 - One person can pay for up to 100 letters at once: `mailman.bundleApprovals(drafts.map(d => d.approval_url))` returns one
   hosted checkout page for all of them.
