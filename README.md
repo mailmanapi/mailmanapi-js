@@ -2,8 +2,8 @@
 
 Send real US letters, Certified Mail and postcards from a link, Node, the command line or an AI agent, through
 [MailmanAPI](https://mailmanapi.com). It prints your letter, puts it in an envelope with postage and mails it by USPS.
-One page is $1.67 First-Class, $9.80 by Certified Mail and $13.16 by Certified Mail with an electronic return receipt.
-No account needed. You pay by card, and you can cancel for 30 minutes.
+One page by Certified Mail is $9.80, or $13.16 with an electronic return receipt. First-Class costs much less, and the form
+shows the exact price before you pay. No account needed. You pay by card, and you can cancel for 30 minutes.
 
 Building it into something? `npm install mailmanapi`, then see
 [In code, the command line or an AI agent](#in-code-the-command-line-or-an-ai-agent).
