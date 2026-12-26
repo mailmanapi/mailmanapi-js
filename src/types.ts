@@ -155,6 +155,8 @@ export interface Mailpiece {
   address_warning?: { code: string; message: string };
   /** The same about the sender's address, where USPS returns what it can't deliver. */
   return_address_warning?: { code: string; message: string };
+  /** The pages have color and the letter prints in black and white. The message says what color would cost. */
+  color_warning?: { code: string; message: string };
   timeline?: TimelineEvent[];
   /** Why USPS couldn't hand it over. Present from the day USPS says so, and once the piece is `returned`. */
   delivery_problem?: { code: "refused" | "unclaimed" | "address_problem"; message: string; at: string };
