@@ -1,6 +1,6 @@
 {
   "name": "mailmanapi",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "mcpName": "com.mailmanapi/mailmanapi",
   "description": "Print and mail API to send physical mail: real USPS letters, Certified Mail with return receipt, and postcards, from Node, the command line or an AI agent (MCP server). Pay per letter, no monthly fee.",
   "license": "MIT",

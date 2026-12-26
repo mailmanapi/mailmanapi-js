@@ -161,9 +161,10 @@ export class MailmanAPI {
   }
 
   /** The mailing record as PDF bytes: the letter, both addresses, the payment, every USPS scan, and the return receipt once
-   *  there is one. It is there from the draft on and grows as the piece moves. */
-  getRecord(idOrMailUrl: string): Promise<Uint8Array> {
-    return this.file(idOrMailUrl, "record");
+   *  there is one. It is there from the draft on and grows as the piece moves. `forCustomer` leaves out the price, the payment, your
+   *  reference and our name, so you can hand it to your own customer. */
+  getRecord(idOrMailUrl: string, { forCustomer }: { forCustomer?: boolean } = {}): Promise<Uint8Array> {
+    return this.file(idOrMailUrl, "record", forCustomer ? { for: "customer" } : {});
   }
 
   /** The piece as it will print, as PDF bytes. It is there as soon as the draft is. */
@@ -273,9 +274,9 @@ export class MailmanAPI {
     return this.request<NewWebhook>("POST", `/v1/webhooks/${encodeURIComponent(id)}/rotate`);
   }
 
-  private file(idOrMailUrl: string, path: string): Promise<Uint8Array> {
+  private file(idOrMailUrl: string, path: string, more: Record<string, string> = {}): Promise<Uint8Array> {
     const { id, token } = parseMailRef(idOrMailUrl);
-    return this.request<Uint8Array>("GET", `/v1/mail/${encodeURIComponent(id)}/${path}`, { bytes: true, query: token ? { t: token } : undefined });
+    return this.request<Uint8Array>("GET", `/v1/mail/${encodeURIComponent(id)}/${path}`, { bytes: true, query: token ? { t: token, ...more } : more });
   }
 
   private async request<T>(method: string, path: string, init: {
