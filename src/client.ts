@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
-import type { AddressCheck, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
+import type { AddressCheck, AddressCheckList, AddressRow, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
 import { VERSION } from "./version.js";
 
 export const DEFAULT_BASE_URL = "https://mailmanapi.com";
@@ -184,6 +184,11 @@ export class MailmanAPI {
   /** Checks a US address before you draft (`POST /v1/addresses/verify`). It needs no name. Drafting runs the same check. */
   verifyAddress(address: PostalAddress): Promise<AddressCheck> {
     return this.request<AddressCheck>("POST", "/v1/addresses/verify", { body: { address } });
+  }
+
+  /** Checks up to 300 addresses in one call, such as a spreadsheet's rows. `results` has an answer for each, in the same order. */
+  verifyAddresses(addresses: AddressRow[]): Promise<AddressCheckList> {
+    return this.request<AddressCheckList>("POST", "/v1/addresses/verify-list", { body: { addresses } });
   }
 
   /** The key owner's prepaid balance (`GET /v1/balance`). Needs an API key. */

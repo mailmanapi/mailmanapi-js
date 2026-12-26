@@ -251,6 +251,29 @@ export interface AddressCheck {
   reason: { code: string; fields: string[] } | null;
 }
 
+/** One row to check: an address as a spreadsheet gives it. Empty cells and other columns are fine. */
+export interface AddressRow {
+  name?: string | null;
+  organization?: string | null;
+  line1?: string | null;
+  line2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | number | null;
+  [column: string]: unknown;
+}
+
+/** One answer for each row, in the order you sent them. */
+export interface AddressCheckList {
+  results: (Omit<AddressCheck, "address" | "status"> & {
+    /** `unchecked`: we couldn't ask just now, so send that row again in a few minutes. */
+    status: AddressCheck["status"] | "unchecked";
+    /** With any fix. A row we couldn't read comes back as you sent it. */
+    address: Partial<PostalAddress>;
+  })[];
+  counts: { deliverable: number; corrected: number; unconfirmed: number; undeliverable: number; unchecked: number };
+}
+
 /** One checkout page for several drafts. */
 export interface ApprovalBundle {
   /** Where one person checks every draft and pays once. */

@@ -189,6 +189,7 @@ test("cancel, listMail, getReceipt and verifyAddress hit the right paths, and a 
     if (r.url.startsWith("/v1/mail?")) return { body: { mail: [piece(srv.url)], next_cursor: null } };
     if (r.url.includes("early")) return { status: 404, body: { error: { code: "receipt_not_ready", message: "The receipt isn't here yet." } } };
     if (r.url.includes("/receipt")) return { body: pdf.toString(), headers: { "content-type": "application/pdf" } };
+    if (r.url === "/v1/addresses/verify-list") return { body: { results: [], counts: { deliverable: 0, corrected: 0, unconfirmed: 0, undeliverable: 0, unchecked: 0 } } };
     if (r.url === "/v1/addresses/verify") return { body: { status: "deliverable", address: to, message: "ok", reason: null } };
   });
   try {
@@ -201,5 +202,8 @@ test("cancel, listMail, getReceipt and verifyAddress hit the right paths, and a 
     assert.deepEqual(srv.requests.slice(0, 4).map(r => `${r.method} ${r.url}`), ["POST /v1/mail/mp_abcdefghijklmnopqrst/cancel?t=tok",
       "GET /v1/mail?limit=5&updated_since=2026-12-23T10%3A00%3A00.000Z&reference=INV-1042", "GET /v1/mail/mp_abcdefghijklmnopqrst/receipt", "POST /v1/addresses/verify"]);
     assert.deepEqual(srv.requests[3].body, { address: to });
+    const rows = [{ line1: "24 Beacon St", line2: "", city: "Boston", state: "ma", zip: 2108, rent: 950 }];
+    assert.deepEqual((await api.verifyAddresses(rows)).results, []);
+    assert.deepEqual([srv.requests.at(-1).url, srv.requests.at(-1).body], ["/v1/addresses/verify-list", { addresses: rows }]);
   } finally { await srv.close(); }
 });

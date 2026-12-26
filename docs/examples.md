@@ -255,6 +255,19 @@ if (check.status === "undeliverable") console.log(check.message);      // it can
 else if (check.status === "corrected") console.log(check.address);     // use this one
 ```
 
+### A whole spreadsheet
+
+One call checks up to 300 rows, and each row gets its own answer. An empty `line2`, a state in small letters and a ZIP Code
+that lost its first zero in Excel are fine, and other columns are left out.
+
+```js
+const { results, counts } = await mailman.verifyAddresses(rows);       // name, line1, line2, city, state and zip in each row
+console.log(counts);
+results.forEach((result, i) => {
+  if (["unconfirmed", "undeliverable", "unchecked"].includes(result.status)) console.log(rows[i].name, "-", result.message);
+});
+```
+
 ## How many letters can I mail?
 
 As many as you want. There is no daily or monthly limit on letters, and no minimum. The only cap on spending is the

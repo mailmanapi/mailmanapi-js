@@ -177,7 +177,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - `getRecord(id)` is one PDF for your files: the letter, both addresses, the payment, every USPS scan and the receipt. `getPreview(id)` is the letter as it will print, and `getPageImage(id, 1)` one page of it as a PNG.
 - `testWebhook(id)` sends your server a signed event now and says what it answered. `listWebhookDeliveries(id)` shows what was sent lately, `resumeWebhook(id)` starts a paused one again, and `rotateWebhookSecret(id)` makes a new secret.
 - `options: { duplex: true }` prints a First-Class or Certified letter on both sides of the paper. It never costs more.
-- `listMail({ reference: "INV-1042" })` finds a letter by your own number, `listMail({ updatedSince })` lists what changed since then, and `verifyAddress(address)` checks an address first.
+- `listMail({ reference: "INV-1042" })` finds a letter by your own number, `listMail({ updatedSince })` lists what changed since then, `verifyAddress(address)` checks an address first, and `verifyAddresses(rows)` up to 300 in one call.
 - With a test key, `simulate(id, "delivered")` moves a piece there now, and your webhook gets each step within seconds.
 - Every call of the API has its own method: also `setReference(id, reference)`, `createSampleCopy(id)`, `createTestKey()`, `listWebhooks()`, `deleteWebhook(id)`, `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)`.
 - Worked examples by task: [docs/examples.md](https://github.com/mailmanapi/mailmanapi-js/blob/main/docs/examples.md).
