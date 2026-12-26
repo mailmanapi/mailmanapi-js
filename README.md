@@ -9,14 +9,32 @@ needed.
 
 Your program can mail by itself: with a live key and a prepaid balance, `send: true` prints and mails a letter or postcard in
 one call, up to a price you set, and nobody clicks anything. Repeat the call with the same `idempotencyKey` and it never
-mails twice. We remember the key for 2 years. Or your user pays: a draft is free and needs no account or key, and its `approval_url` is a hosted checkout
-page with the print preview and the price. We mail it once they pay there.
+mails twice. We remember the key for 2 years. Or your user pays: a draft is free and needs no account or key, and its
+`approval_url` is a hosted checkout page with the print preview and the price. We mail it once they pay there.
 
 ```sh
 npm install mailmanapi
 ```
 
 Node 18 or later. No dependencies.
+
+## Try it in a minute
+
+A test key needs no account, and nothing it sends is printed or charged.
+
+```sh
+export MAILMANAPI_KEY=$(npx mailmanapi test-key)
+
+npx mailmanapi send --now --idempotency-key first-letter-0001 --service certified_err \
+  --to   "R. Okafor, 700 Poplar St, Macon, GA 31201" \
+  --from "Sam Rivera, 206 Washington St SW, Atlanta, GA 30334" \
+  --text "Dear R. Okafor, your lease ends on January 31, 2027."
+
+npx mailmanapi simulate mp_your_letter --step receipt_ready
+```
+
+Put the id it printed in place of `mp_your_letter`. The letter goes through every step at once, ending with the signed
+return receipt.
 
 ## From the command line
 
@@ -52,6 +70,8 @@ Other commands:
 | `mailmanapi balance` | Your prepaid balance (needs a key) |
 | `mailmanapi top-up` | The link to add funds (needs a key) |
 | `mailmanapi approve <id> --approval-hash H` | Approve from balance (needs a key, see below) |
+| `mailmanapi test-key` | A free test key, without an account |
+| `mailmanapi simulate <id> --step delivered` | Move a test piece to any step now |
 | `mailmanapi mcp` | Run the stdio MCP server |
 
 Add `--json` to any command for the API's own JSON, and `--help` for every option.
@@ -107,8 +127,9 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
   `mailman.cancel(letter.id)`.
 - One person can pay for up to 100 letters at once: `mailman.bundleApprovals(drafts.map(d => d.approval_url))` returns one
   hosted checkout page for all of them.
-- To hear about each change, add your server's address under [Webhooks](https://mailmanapi.com/account/webhooks) in your
-  account, and check every request with `verifyWebhook`. It needs the raw body, so in Express:
+- To hear about each change, call `mailman.createWebhook(url)` once, or add your server's address under
+  [Webhooks](https://mailmanapi.com/account/webhooks) in your account. Keep the `secret` it answers with, and check every
+  request with `verifyWebhook`. It needs the raw body, so in Express:
 
   ```js
   import { verifyWebhook } from "mailmanapi";
@@ -133,7 +154,8 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - `getMail` takes the full private `mail_url`, or an id when you use the key that made the piece.
 - `getReceipt(id)` is the signed return receipt as PDF bytes, once a `certified_err` letter's `state` is `receipt_ready`.
 - `listMail({ updatedSince })` lists what changed since then, and `verifyAddress(address)` checks an address first.
-- `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)` cover the rest.
+- With a test key, `simulate(id, "delivered")` moves a piece there now, and your webhook gets each step within seconds.
+- `createTestKey()`, `listWebhooks()`, `deleteWebhook(id)`, `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)` cover the rest.
 - Worked examples by task: [docs/examples.md](https://github.com/mailmanapi/mailmanapi-js/blob/main/docs/examples.md).
 
 A failed call throws `MailmanAPIError` with the server's `code`, `status`, `message`, `fix` and `field`. The `fix` says
@@ -211,12 +233,12 @@ There is no daily or monthly limit on letters.
 
 ## API keys (optional)
 
-You don't need a key to quote or draft. Sign in at [mailmanapi.com/account](https://mailmanapi.com/account) to create
+You don't need a key to quote or draft. `npx mailmanapi test-key` prints a free test key. For real mail, sign in at [mailmanapi.com/account](https://mailmanapi.com/account) to create
 one, then set `MAILMANAPI_KEY` (or pass `new MailmanAPI({ apiKey })`). The CLI and `mailmanapi mcp` send it as a Bearer
 token.
 
 - A **test key** runs every piece through a simulated print partner. Nothing is printed, mailed or charged, so you can
-  try the whole flow, approval included, for free.
+  try the whole flow, approval included, for free. One made in your account can have more than one webhook.
 - A **live key** sees only its own pieces and can read the account's balance. It approves from prepaid balance
   (`approve`, or the `approve_mail` tool) only when the account owner turned on auto-send for that key and set a cap.
   Otherwise a person approves at `approval_url`, as with no key.

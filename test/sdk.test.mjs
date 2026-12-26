@@ -12,6 +12,25 @@ const piece = (url, extra = {}) => ({ id: "mp_abcdefghijklmnopqrst", state: "dra
   total_cents: 1316, approval_url: `${url}/l/mp_abcdefghijklmnopqrst/approve?t=tok`, mail_url: `${url}/l/mp_abcdefghijklmnopqrst?t=tok`,
   next_step: "Show approval_url.", ...extra });
 
+test("a test key, a move and a webhook reach their calls", async () => {
+  const srv = await mockServer(r => ({ status: 200, body: r.url === "/v1/webhooks" && r.method === "GET" ? { webhooks: [{ id: "we_1" }] } : { key: "mm_test_x", id: "x" } }));
+  try {
+    const api = new MailmanAPI({ baseUrl: srv.url, apiKey: "mm_test_x" });
+    await api.createTestKey();
+    await api.simulate("mp_abcdefghijklmnopqrst", "delivered");
+    await api.createWebhook("https://example.com/hooks");
+    assert.deepEqual(await api.listWebhooks(), [{ id: "we_1" }]);
+    await api.deleteWebhook("we_1");
+    assert.deepEqual(srv.requests.map(r => [r.method, r.url, r.body]), [
+      ["POST", "/v1/test-keys", undefined],
+      ["POST", "/v1/mail/mp_abcdefghijklmnopqrst/simulate", { to: "delivered" }],
+      ["POST", "/v1/webhooks", { url: "https://example.com/hooks" }],
+      ["GET", "/v1/webhooks", undefined],
+      ["DELETE", "/v1/webhooks/we_1", undefined],
+    ]);
+  } finally { await srv.close(); }
+});
+
 test("createMail sends the API's body, a generated Idempotency-Key, found_via, ref and the SDK User-Agent", async () => {
   const srv = await mockServer(r => ({ status: 201, body: piece(srv.url) }));
   try {

@@ -4,10 +4,12 @@ import { parseArgs } from "node:util";
 import { runBridge, DEFAULT_MCP_URL } from "./bridge.js";
 import { MailmanAPI } from "./client.js";
 import { MailmanAPIError } from "./errors.js";
-import type { CreateMailRequest, MailDocument, Mailpiece, PostalAddress, Product, Quote, QuoteRequest, Service } from "./types.js";
+import type { CreateMailRequest, MailDocument, Mailpiece, PostalAddress, Product, Quote, QuoteRequest, Service, SimulatedStep } from "./types.js";
 import { VERSION } from "./version.js";
 
 const SERVICES = ["first_class", "certified", "certified_err", "priority", "priority_express"];
+
+const STEPS = ["printed", "mailed", "in_transit", "delivered", "receipt_ready", "returned"];
 
 const HELP: Record<string, string> = {
   main: `mailmanapi ${VERSION}: print and mail real US letters, Certified Mail and postcards with MailmanAPI.
@@ -26,6 +28,8 @@ Commands:
   balance    Your prepaid balance (needs an API key)
   top-up     The link where you add funds (needs an API key)
   approve    Approve a draft from balance (needs an auto-send key) or a test key
+  test-key   A free test key, without an account: nothing it sends is printed or charged
+  simulate   Move a test piece to delivered, or any other step, now
   mcp        Run a stdio MCP server that bridges to ${DEFAULT_MCP_URL}
 
 Options for every command:
@@ -67,6 +71,9 @@ Example: mailmanapi quote --service certified --pages 2`,
 Makes a free draft and prints its approval_url and mail_url. Open approval_url to check the
 preview and price, then approve and pay. Nothing is mailed or charged before that.
 
+With --now it is mailed in this one call, from your balance. That needs MAILMANAPI_KEY (a test key
+mails nothing) and your own --idempotency-key, so running it again never mails it twice.
+
   --service S          ${SERVICES.join(", ")}
   --to ADDRESS         "Name, Street[, Unit], City, ST ZIP", or JSON with the API's fields
                        (name, organization, line1, line2, city, state, zip), or @file.json
@@ -80,6 +87,10 @@ preview and price, then approve and pay. Nothing is mailed or charged before tha
   --notify-email E     Email the approval link to this person once the draft is ready
   --found-via TEXT     Who you are and how you found MailmanAPI (sent as found_via)
   --idempotency-key K  Reuse to retry the same draft without making a second one
+  --now                Mail it now, without the approval page
+  --max-total-cents N  With --now: the most it may cost. Above that nothing is sent
+  --hold-on-warning    With --now: a doubtful address, or a blank left in, waits as a draft
+  --reference R        Your own label, such as an invoice number. Never printed
   --ref TAG            Campaign tag credited with the draft (lowercase, digits, hyphens)
   --json`,
 
@@ -104,6 +115,17 @@ Prints the account link where the owner signs in and adds funds. Needs MAILMANAP
 Approves a draft. With a live key this spends prepaid balance, and only works when the key's owner
 enabled auto-send and set a cap. With a test key the piece is simulated: nothing is printed or charged.
 Without a key, a person approves at approval_url instead.`,
+
+  "test-key": `Usage: export MAILMANAPI_KEY=$(npx mailmanapi test-key)
+
+Prints a new free test key. No account needed. Every command works with it and nothing is printed,
+mailed or charged. It stops working after 30 days without mail.`,
+
+  simulate: `Usage: mailmanapi simulate <mail_url | id> --step STEP [--json]
+
+Moves an approved test piece to a step now, instead of after the 30-minute hold and the test clock.
+
+  --step STEP   ${STEPS.join(", ")}`,
 
   mcp: `Usage: mailmanapi mcp [--url URL] [--verbose]
 
@@ -188,7 +210,8 @@ export async function main(argv: string[]): Promise<number> {
       to: { type: "string" }, from: { type: "string" }, text: { type: "string" }, front: { type: "string" },
       "notify-email": { type: "string" }, "found-via": { type: "string" }, "idempotency-key": { type: "string" },
       ref: { type: "string" }, token: { type: "string" }, "approval-hash": { type: "string" },
-      "amount-cents": { type: "string" }, url: { type: "string" }, verbose: { type: "boolean" },
+      "amount-cents": { type: "string" }, step: { type: "string" }, now: { type: "boolean" }, "max-total-cents": { type: "string" },
+      "hold-on-warning": { type: "boolean" }, reference: { type: "string" }, url: { type: "string" }, verbose: { type: "boolean" },
     },
   });
 
@@ -262,13 +285,20 @@ export async function main(argv: string[]): Promise<number> {
         to: parseAddress(values.to, "--to"), from: parseAddress(values.from, "--from"), document,
       };
       if (values["notify-email"]) req.notify_email = values["notify-email"];
+      if (values.reference) req.reference = values.reference;
+      if (values.now) {
+        if (!values["idempotency-key"]) throw new UsageError("--now needs --idempotency-key, such as invoice-1042-reminder, so running it again never mails it twice.");
+        req.send = true;
+        if (values["max-total-cents"]) req.max_total_cents = Number(values["max-total-cents"]);
+        if (values["hold-on-warning"]) req.hold_on_warning = true;
+      }
       const piece = await api.createMail(req, {
         idempotencyKey: values["idempotency-key"], ref: values.ref,
         foundVia: values["found-via"],
       });
       out(piece, () => {
         printPiece(piece);
-        console.log("\nNothing is mailed or charged until someone opens the approval link and pays.");
+        if (!values.now) console.log("\nNothing is mailed or charged until someone opens the approval link and pays.");
       });
       return 0;
     }
@@ -294,6 +324,21 @@ export async function main(argv: string[]): Promise<number> {
     case "top-up": {
       const r = await api.topUp(values["amount-cents"] ? { amountCents: Number(values["amount-cents"]) } : {});
       out(r, () => console.log(`Add funds here: ${r.account_url}`));
+      return 0;
+    }
+    case "test-key": {
+      const k = await api.createTestKey();
+      out(k, () => {
+        console.log(k.key);
+        console.error("Free test key: nothing is printed, mailed or charged. Set it as MAILMANAPI_KEY.");
+      });
+      return 0;
+    }
+    case "simulate": {
+      const ref = positionals[0];
+      if (!ref || !values.step) throw new UsageError(`simulate needs the piece's mail_url or id and --step (${STEPS.join(", ")}).`);
+      const piece = await api.simulate(ref, values.step as SimulatedStep);
+      out(piece, () => printPiece(piece));
       return 0;
     }
     case "approve": {

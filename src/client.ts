@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
-import type { AddressCheck, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, PostalAddress, Products, Quote, QuoteRequest } from "./types.js";
+import type { AddressCheck, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook } from "./types.js";
 import { VERSION } from "./version.js";
 
 export const DEFAULT_BASE_URL = "https://mailmanapi.com";
@@ -151,7 +151,7 @@ export class MailmanAPI {
     return this.request<Uint8Array>("GET", `/v1/mail/${encodeURIComponent(id)}/receipt`, { bytes: true, query: token ? { t: token } : undefined });
   }
 
-  /** Checks a US address before you draft (`POST /v1/addresses/verify`). Drafting runs the same check. */
+  /** Checks a US address before you draft (`POST /v1/addresses/verify`). It needs no name. Drafting runs the same check. */
   verifyAddress(address: PostalAddress): Promise<AddressCheck> {
     return this.request<AddressCheck>("POST", "/v1/addresses/verify", { body: { address } });
   }
@@ -176,6 +176,38 @@ export class MailmanAPI {
     const { id, token } = parseMailRef(idOrMailUrl);
     return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/approve`,
       { body: { approval_hash: approvalHash }, query: token ? { t: token } : undefined });
+  }
+
+  /**
+   * A free test key, without an account (`POST /v1/test-keys`). Every call works with it and nothing is printed, mailed
+   * or charged. It can have one webhook, and stops working after 30 days without mail.
+   */
+  createTestKey(): Promise<TestKey> {
+    return this.request<TestKey>("POST", "/v1/test-keys");
+  }
+
+  /**
+   * Moves an approved test piece to a step now (`POST /v1/mail/{id}/simulate`), so your webhook gets each event within
+   * seconds. First-Class and postcards end at `mailed`; `receipt_ready` needs `certified_err`. Real mail can't be moved.
+   */
+  simulate(idOrMailUrl: string, to: SimulatedStep): Promise<Mailpiece> {
+    const { id, token } = parseMailRef(idOrMailUrl);
+    return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/simulate`, { body: { to }, query: token ? { t: token } : undefined });
+  }
+
+  /** Tells your server about each change (`POST /v1/webhooks`). Store the `secret` you get back: `verifyWebhook` needs it. */
+  createWebhook(url: string): Promise<NewWebhook> {
+    return this.request<NewWebhook>("POST", "/v1/webhooks", { body: { url } });
+  }
+
+  /** Your webhooks (`GET /v1/webhooks`). */
+  async listWebhooks(): Promise<Webhook[]> {
+    return (await this.request<{ webhooks: Webhook[] }>("GET", "/v1/webhooks")).webhooks;
+  }
+
+  /** Stops a webhook and removes it (`DELETE /v1/webhooks/{id}`). */
+  deleteWebhook(id: string): Promise<Webhook> {
+    return this.request<Webhook>("DELETE", `/v1/webhooks/${encodeURIComponent(id)}`);
   }
 
   private async request<T>(method: string, path: string, init: {

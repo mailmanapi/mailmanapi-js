@@ -28,13 +28,15 @@ export interface MailOptions {
   size?: PostcardSize;
 }
 
-/** One content source: exactly one of `text` or `pdf_base64`. */
+/** One content source: exactly one of these. */
 export interface DocumentSource {
   text?: string;
   pdf_base64?: string;
+  /** A public https link to the same file, fetched once when the draft is made. */
+  pdf_url?: string;
 }
 
-/** Letters use `text`, `html` or `pdf_base64`. Postcards use `front` (a picture or one-page PDF in `pdf_base64`) and `back`. */
+/** Letters use `text`, `html`, `pdf_base64` or `pdf_url`. Postcards use `front` (a picture or one-page PDF) and `back`. */
 export interface MailDocument extends DocumentSource {
   /** A letter as HTML, up to 2 MB, printed on US Letter. Pictures and fonts go in as data: addresses, CSS in a <style> tag;
    *  scripts don't run. Leave no space for the addresses. */
@@ -170,6 +172,35 @@ export interface Products {
 export interface MailPage {
   mail: Mailpiece[];
   next_cursor: string | null;
+}
+
+/** The steps `simulate` can take a test piece to. */
+export type SimulatedStep = "printed" | "mailed" | "in_transit" | "delivered" | "receipt_ready" | "returned";
+
+export interface TestKey {
+  /** Shown only in this answer. */
+  key: string;
+  key_id: string;
+  mode: "test";
+  /** Where to make a key for real mail. */
+  account_url: string;
+}
+
+export interface Webhook {
+  id: string;
+  url: string;
+  /** The mode of the key that made it. A test key's webhook hears only about test pieces. */
+  mode: "test" | "live";
+  status: "active" | "paused";
+  paused_reason: "gone" | "failing" | null;
+  failing_since: string | null;
+  created_at: string;
+  [key: string]: unknown;
+}
+
+/** `secret` is what `verifyWebhook` needs. It is shown only in this answer, so store it now. */
+export interface NewWebhook extends Webhook {
+  secret: string;
 }
 
 export interface AddressCheck {
