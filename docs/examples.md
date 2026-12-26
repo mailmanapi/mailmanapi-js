@@ -52,6 +52,44 @@ console.log(reminder.id, reminder.state, reminder.total_cents);
 
 Save `reminder.id` on the invoice. You can cancel until `reminder.cancel_until`, 30 minutes after it was sent.
 
+## Mail invoices that go out on a date
+
+A billing job can make its letters on any day, and each one goes to USPS on its `send_date`. The invoice prints behind the
+letter. Run the job twice and nothing mails twice: the same key gives you the letter it already made, also when the PDF was
+built again.
+
+```js
+async function mailInvoice(invoice) {
+  return mailman.createMail({
+    product: "letter",
+    service: "first_class",
+    from,
+    to: invoice.customerAddress,
+    document: {
+      text: `Dear ${invoice.customerName},\n\nYour invoice ${invoice.number} is behind this page.\n\nSam Rivera`,
+      attachments: [{ pdf_base64: invoice.pdf.toString("base64") }], // or pdf_url. Up to 10, photos too
+    },
+    reference: invoice.number,
+    send: true,
+    send_date: invoice.mailOn, // the day USPS gets it, up to 180 days ahead
+    max_total_cents: 500,
+    hold_on_warning: true,
+  }, { idempotencyKey: `invoice-${invoice.number}` });
+}
+
+const dated = await mailInvoice({
+  number: "INV-1043", customerName: "R. Okafor", customerAddress: to, pdf: await readFile("letter.pdf"),
+  mailOn: new Date(Date.now() + 21 * 86400_000).toISOString().slice(0, 10),
+});
+console.log(dated.status.person); // It goes to USPS on Wed, Jan 20. You can cancel until Jan 19, 9:00 AM Eastern.
+
+await mailman.cancel(dated.id);   // until then, everything goes back to your balance
+
+const january = await mailman.listMail({ createdSince: "2027-01-01", createdBefore: "2027-02-01", limit: 100 });
+```
+
+The price comes out of your balance when you send it. Sundays and postal holidays move to the next mailing day.
+
 ## Let each user pay for their own letter
 
 This needs no payment code. Make a draft on your server and send the user to `approval_url`, a hosted checkout page. They see

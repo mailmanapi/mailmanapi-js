@@ -146,6 +146,9 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 
   If it can't be sent, the error's `draft` has the `approval_url` of the draft it made. You can cancel for 30 minutes with
   `mailman.cancel(letter.id)`.
+- For mail that goes out on a day, add `send_date: "2027-01-20"`, up to 180 days ahead. It is paid when you send it, and you
+  can cancel until it prints, the mailing day before, and get everything back.
+- `document: { text, attachments: [{ pdf_base64 }] }` prints an invoice, a contract or a photo behind the letter.
 - One person can pay for up to 100 letters at once: `mailman.bundleApprovals(drafts.map(d => d.approval_url))` returns one
   hosted checkout page for all of them.
 - To hear about each change, call `mailman.createWebhook(url)` once, or add your server's address under
@@ -178,7 +181,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - Before your prepaid balance runs out, your live webhook gets `balance.low`, and `balance.empty` when a letter had to wait. `testWebhook(id, "balance.low")` sends you one now.
 - `testWebhook(id)` sends your server a signed event now and says what it answered. `listWebhookDeliveries(id)` shows what was sent lately, `resumeWebhook(id)` starts a paused one again, and `rotateWebhookSecret(id)` makes a new secret.
 - `options: { duplex: true }` prints a First-Class or Certified letter on both sides of the paper. It never costs more.
-- `listMail({ reference: "INV-1042" })` finds a letter by your own number, `listMail({ updatedSince })` lists what changed since then, `verifyAddress(address)` checks an address first, and `verifyAddresses(rows)` up to 300 in one call.
+- `listMail({ reference: "INV-1042" })` finds a letter by your own number, `listMail({ updatedSince })` lists what changed since then, `listMail({ createdSince: "2027-01-01", createdBefore: "2027-02-01" })` lists a month, `verifyAddress(address)` checks an address first, and `verifyAddresses(rows)` up to 300 in one call.
 - With a test key, `simulate(id, "delivered")` moves a piece there now, and your webhook gets each step within seconds.
 - Every call of the API has its own method: also `setReference(id, reference)`, `createSampleCopy(id)`, `createTestKey()`, `listWebhooks()`, `deleteWebhook(id)`, `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)`.
 - Worked examples by task: [docs/examples.md](https://github.com/mailmanapi/mailmanapi-js/blob/main/docs/examples.md).

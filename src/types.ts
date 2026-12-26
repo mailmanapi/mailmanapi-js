@@ -41,6 +41,8 @@ export interface MailDocument extends DocumentSource {
   /** A letter as HTML, up to 2 MB, printed on US Letter. Pictures and fonts go in as data: addresses, CSS in a <style> tag;
    *  scripts don't run. Leave no space for the addresses. */
   html?: string;
+  /** Up to 10 files to print behind a letter, in this order: PDFs or photos (JPEG, PNG, HEIC, WebP). They count as pages. */
+  attachments?: ({ pdf_base64: string } | { pdf_url: string })[];
   front?: DocumentSource;
   back?: DocumentSource;
 }
@@ -88,6 +90,8 @@ export interface CreateMailRequest {
   found_via?: string;
   /** Your own label for the piece (an invoice, matter or unit number), up to 40 characters. Never printed. */
   reference?: string;
+  /** The day it goes to USPS, as YYYY-MM-DD, up to 180 days ahead. Until it prints, the mailing day before, you can cancel it and get everything back. */
+  send_date?: string;
   /** When your customer approves on our page: where its "Back to your-site.com" button leads afterwards. `https://`, or `http://localhost` while you build. */
   return_url?: string;
   /** `false` takes Edit off the approval page. Left out, your customer can change the letter, and the new version takes this one's place. */
@@ -95,13 +99,13 @@ export interface CreateMailRequest {
   /**
    * Mail it in this one call, paid from your prepaid balance. Needs a live key whose owner turned on "Send without
    * human approval" with a monthly cap; a test key runs it for free. Pass `idempotencyKey` with it. You can cancel
-   * until `cancel_until`, 30 minutes later.
+   * until `cancel_until`: 30 minutes later, or with a `send_date` until it prints.
    */
   send?: boolean;
   /** Only with `send`: the most you'll pay for this piece, in cents. Above it nothing is sent (`over_max_total`). */
   max_total_cents?: number;
   /**
-   * Only with `send`: when we couldn't confirm the address, or a blank such as [Your Name] is still in the text, nothing
+   * Only with `send`: when we couldn't confirm the recipient's or the sender's address, or a blank such as [Your Name] is still in the text, nothing
    * is mailed or charged. The call fails with `held_on_warning`, and the error's `draft` has the letter to approve or fix.
    */
   hold_on_warning?: boolean;
@@ -122,6 +126,8 @@ export interface Mailpiece {
   object?: "mailpiece";
   mode?: "test" | "live";
   state: MailState;
+  /** The state in words: a label, and a line for the person who sent it. */
+  status?: { label: string; person: string; cancelable: boolean; [key: string]: unknown };
   product: Product;
   service: Service;
   options?: MailOptions;
@@ -140,6 +146,12 @@ export interface Mailpiece {
   tracking_number?: string | null;
   payment?: Record<string, unknown> | null;
   cancel_until?: string | null;
+  /** The day it goes to USPS, when you gave one. A day USPS is closed moves to the next mailing day. */
+  send_date?: string;
+  /** We couldn't fully confirm the recipient's address. On a draft, and in the answer to `send: true`. */
+  address_warning?: { code: string; message: string };
+  /** The same about the sender's address, where USPS returns what it can't deliver. */
+  return_address_warning?: { code: string; message: string };
   timeline?: TimelineEvent[];
   /** Why USPS couldn't hand it over. Present from the day USPS says so, and once the piece is `returned`. */
   delivery_problem?: { code: "refused" | "unclaimed" | "address_problem"; message: string; at: string };

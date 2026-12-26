@@ -36,6 +36,10 @@ export interface ListMailOptions {
   cursor?: string;
   /** Only pieces that changed after this time, the latest change first. */
   updatedSince?: Date | string;
+  /** Only pieces made at or after this time. A day such as `2027-01-01` starts at midnight UTC. */
+  createdSince?: Date | string;
+  /** Only pieces made before this time. */
+  createdBefore?: Date | string;
   /** Only pieces with exactly this `reference`: your own invoice or matter number. */
   reference?: string;
 }
@@ -133,11 +137,13 @@ export class MailmanAPI {
     if (options.limit !== undefined) query.limit = String(options.limit);
     if (options.cursor) query.cursor = options.cursor;
     if (options.updatedSince) query.updated_since = new Date(options.updatedSince).toISOString();
+    if (options.createdSince) query.created_since = new Date(options.createdSince).toISOString();
+    if (options.createdBefore) query.created_before = new Date(options.createdBefore).toISOString();
     if (options.reference) query.reference = options.reference;
     return this.request<MailPage>("GET", "/v1/mail", { query });
   }
 
-  /** Cancels a draft, or a letter in the 30 minutes after it was paid for (`POST /v1/mail/{id}/cancel`). The money goes back. */
+  /** Cancels a draft, or a letter that hasn't gone to print: until its `cancel_until` (`POST /v1/mail/{id}/cancel`). The money goes back. */
   cancel(idOrMailUrl: string): Promise<Mailpiece> {
     const { id, token } = parseMailRef(idOrMailUrl);
     return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/cancel`, { body: {}, query: token ? { t: token } : undefined });

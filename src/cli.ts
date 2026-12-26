@@ -81,6 +81,8 @@ mails nothing) and your own --idempotency-key, so running it again never mails i
   --from ADDRESS       Your return address, the same way. Certified Mail needs a full one.
   --text TEXT          The letter body, from the greeting on. We add the sender, date and recipient.
   --file FILE          A .txt letter body, or an .html or .pdf page to mail as is ("-" reads text from stdin)
+  --attach FILE        A PDF or photo to print behind the letter. Give it again for more, up to 10
+  --send-date DAY      The day it goes to USPS, such as 2027-01-20, up to 180 days ahead
   --product P          letter (default) or postcard
   --front FILE         Postcard front: a PNG, JPEG or one-page PDF
   --size S             Postcard size: 4x6, 6x9 or 6x11 (postcard back: --text or --file)
@@ -213,7 +215,7 @@ export async function main(argv: string[]): Promise<number> {
       "notify-email": { type: "string" }, "found-via": { type: "string" }, "idempotency-key": { type: "string" },
       ref: { type: "string" }, token: { type: "string" }, "approval-hash": { type: "string" },
       "amount-cents": { type: "string" }, step: { type: "string" }, now: { type: "boolean" }, "max-total-cents": { type: "string" },
-      "hold-on-warning": { type: "boolean" }, reference: { type: "string" }, url: { type: "string" }, verbose: { type: "boolean" },
+      "hold-on-warning": { type: "boolean" }, attach: { type: "string", multiple: true }, "send-date": { type: "string" }, reference: { type: "string" }, url: { type: "string" }, verbose: { type: "boolean" },
     },
   });
 
@@ -286,6 +288,8 @@ export async function main(argv: string[]): Promise<number> {
         product, service: needService(), ...(options ? { options } : {}),
         to: parseAddress(values.to, "--to"), from: parseAddress(values.from, "--from"), document,
       };
+      if (values.attach) document.attachments = values.attach.map(file => ({ pdf_base64: readFileArg(file).toString("base64") }));
+      if (values["send-date"]) req.send_date = values["send-date"];
       if (values["notify-email"]) req.notify_email = values["notify-email"];
       if (values.reference) req.reference = values.reference;
       if (values.now) {
