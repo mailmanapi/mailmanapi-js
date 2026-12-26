@@ -9,7 +9,7 @@ import { VERSION } from "./version.js";
 
 const SERVICES = ["first_class", "certified", "certified_err", "priority", "priority_express"];
 
-const STEPS = ["printed", "mailed", "in_transit", "delivered", "receipt_ready", "returned"];
+const STEPS = ["printed", "mailed", "in_transit", "delivery_attempted", "refused", "unclaimed", "address_problem", "delivered", "receipt_ready", "returned"];
 
 const HELP: Record<string, string> = {
   main: `mailmanapi ${VERSION}: print and mail real US letters, Certified Mail and postcards with MailmanAPI.

@@ -46,7 +46,7 @@ export interface Balance {
   [key: string]: unknown;
 }
 
-/** A new idempotency key: 16-255 characters of [A-Za-z0-9_.:-]. */
+/** A new random idempotency key. Your own, such as `invoice-1042`, can be up to 255 characters of [A-Za-z0-9_.:-]. */
 export function newIdempotencyKey(): string {
   return `mailman-sdk-${randomUUID()}`;
 }
@@ -218,7 +218,8 @@ export class MailmanAPI {
 
   /**
    * Moves an approved test piece to a step now (`POST /v1/mail/{id}/simulate`), so your webhook gets each event within
-   * seconds. First-Class and postcards end at `mailed`; `receipt_ready` needs `certified_err`. Real mail can't be moved.
+   * seconds. First-Class and postcards end at `mailed`; `receipt_ready` needs `certified_err`. `refused` or `unclaimed`,
+   * then `returned`, rehearse a letter that comes back: `delivery_problem` on the piece says why. Real mail can't be moved.
    */
   simulate(idOrMailUrl: string, to: SimulatedStep): Promise<Mailpiece> {
     const { id, token } = parseMailRef(idOrMailUrl);
