@@ -184,7 +184,9 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - `testWebhook(id)` sends your server a signed event now and says what it answered. `listWebhookDeliveries(id)` shows what was sent lately, `resumeWebhook(id)` starts a paused one again, and `rotateWebhookSecret(id)` makes a new secret.
 - `options: { duplex: true }` prints a First-Class or Certified letter on both sides of the paper. It never costs more.
 - `listMail({ reference: "INV-1042" })` finds a letter by your own number, `listMail({ updatedSince })` lists what changed since then, `listMail({ createdSince: "2027-01-01", createdBefore: "2027-02-01" })` lists a month, `verifyAddress(address)` checks an address first, and `verifyAddresses(rows)` up to 300 in one call.
-- With a test key, `simulate(id, "delivered")` moves a piece there now, and your webhook gets each step within seconds.
+- With a test key, `simulate(id, "delivered")` moves a letter there now, and your webhook gets each step within seconds.
+- A First-Class letter has no tracking number. USPS still reports most of them as `in_transit` and `delivered`, worked out from the carrier's route, so it isn't proof, and don't wait for it. We can't promise word of one that comes back, and postcards end at `mailed`. When you need to know, send Certified.
+- The recipient's name picks how a test ends: `Test Returned`, `Test Refused`, `Test Empty Balance` (your send is refused, as with no money left) and [others](https://mailmanapi.com/developers#test-recipients).
 - Every call of the API has its own method: also `setReference(id, reference)`, `createSampleCopy(id)`, `createTestKey()`, `listWebhooks()`, `deleteWebhook(id)`, `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)`.
 - Worked examples by task: [docs/examples.md](https://github.com/mailmanapi/mailmanapi-js/blob/main/docs/examples.md).
 
@@ -268,7 +270,8 @@ one, then set `MAILMANAPI_KEY` (or pass `new MailmanAPI({ apiKey })`). The CLI a
 token.
 
 - A **test key** runs every piece through a simulated print partner. Nothing is printed, mailed or charged, so you can
-  try the whole flow, approval included, for free. One made in your account can have more than one webhook.
+  try the whole flow, approval included, for free. Made without an account it makes 100 test letters a day. One from your
+  free account has no daily count and can have more than one webhook.
 - A **live key** sees only its own pieces and can read the account's balance. It approves from prepaid balance
   (`approve`, or the `approve_mail` tool) only when the account owner turned on auto-send for that key and set a cap.
   Otherwise a person approves at `approval_url`, as with no key.

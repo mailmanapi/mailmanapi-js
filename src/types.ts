@@ -76,6 +76,8 @@ export interface Quote {
   /** The all-in price in cents. */
   total_cents: number;
   card_total_cents?: number;
+  /** What paying by card adds, if anything. */
+  payment_processing?: Record<string, unknown>;
   currency: "usd";
   [key: string]: unknown;
 }
@@ -124,6 +126,19 @@ export interface TimelineEvent {
 }
 
 /** A mailpiece as the API returns it. Fields the API adds later still come through. */
+/** A Certified, Priority or Express piece that is late, or a Certified letter waiting at the post office. */
+export interface DeliveryNotice {
+  /** `no_recent_scan`: no USPS scan for 5 days (Priority: 3). `not_delivered`: still on its way 7 days after mailing (Priority: 5, Express: 3). */
+  reason: "no_recent_scan" | "not_delivered";
+  /** One plain paragraph to show the person. */
+  message: string;
+  mailed_at: string;
+  last_scan_at: string | null;
+  last_scan_place: string | null;
+  /** The day from which USPS takes a Missing Mail search. */
+  missing_mail_search_from: string;
+}
+
 export interface Mailpiece {
   id: string;
   object?: "mailpiece";
@@ -160,6 +175,45 @@ export interface Mailpiece {
   timeline?: TimelineEvent[];
   /** Why USPS couldn't hand it over. Present from the day USPS says so, and once the piece is `returned`. `recipient_moved`: they moved and left no new address. */
   delivery_problem?: { code: "refused" | "unclaimed" | "address_problem" | "recipient_moved"; message: string; at: string };
+  /** While a tracked piece is late or waits at the post office: the last scan, and what to do. */
+  delivery_notice?: DeliveryNotice;
+  /** `unconfirmed`: USPS's list doesn't confirm the recipient's address, and `address_warning` says what to check. */
+  address_status?: "deliverable" | "corrected" | "unconfirmed";
+  /** true while we haven't been able to check the recipient's address. We check it before anything prints. */
+  address_unchecked?: boolean;
+  /** true when only the city and ZIP Code could be checked, as at the IRS. Check the street line yourself. */
+  street_unchecked?: boolean;
+  /** The recipient as you sent it, when the address check changed it. */
+  to_as_given?: PostalAddress | null;
+  /** Template blanks still in the letter, such as "[Your Name]". They print as they are. */
+  unfilled_blanks?: string[];
+  /** When it was approved, and how. null on a draft. */
+  approval?: { at: string; via: string } | null;
+  /** true while it can still be canceled, and the same in a sentence. */
+  cancelable?: boolean;
+  cancel_summary?: string | null;
+  /** One PDF for your files: the letter, both addresses, the payment, every USPS scan and the receipt. */
+  record_url?: string;
+  /** A page to pass on as proof. It can't pay or cancel, and leaves out your reference. */
+  share_url?: string;
+  /** Where the addresses go on the paper, for a preview of your own. */
+  proof?: { address_layout: { kind: "separate_sheet" | "first_page"; windows: { x_pt: number; y_pt: number; w_pt: number; h_pt: number; page: 0 | 1 }[] }; [key: string]: unknown };
+  /** SHA-256 of the PDF we print from. It doesn't change after approval. */
+  document_sha256?: string;
+  /** Who prints it. In test mode the printer is simulated and called `fake`. */
+  route?: { provider: string; provider_product: string };
+  /** Where the draft was made: `api`, `mcp` or our own form (`counter`). */
+  drafted_via?: string;
+  /** The piece this one was printed again for. */
+  reprint_of?: string;
+  /** A card payment that didn't go through, a line about it for the person, and what went back to the card. */
+  payment_refused?: "refused" | "refunded" | null;
+  payment_notice?: string | null;
+  refused_payment_cents?: number | null;
+  /** true while somebody has this draft's card page open. */
+  checkout_pending?: boolean;
+  /** true when the card has approved the amount and is charged once the piece goes to print. */
+  card_held?: boolean;
   /** Your own number for it, as you sent it. Never printed. */
   reference?: string | null;
   /** Your customer changed the letter on our page: the ID you got when you made it. */
