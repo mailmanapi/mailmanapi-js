@@ -1,16 +1,30 @@
 # mailmanapi
 
-Send real US letters, Certified Mail and postcards from Node, the command line or an AI agent, through
-[MailmanAPI](https://mailmanapi.com). This package is the SDK and CLI, plus a stdio MCP server. (Not related to GNU
-Mailman, the mailing-list software.)
+Send real US letters, Certified Mail and postcards from a link, Node, the command line or an AI agent, through
+[MailmanAPI](https://mailmanapi.com). It prints your letter, puts it in an envelope with postage and mails it by USPS.
+One page is $1.67 First-Class, $9.80 by Certified Mail and $13.16 by Certified Mail with an electronic return receipt.
+No account needed. You pay by card, and you can cancel for 30 minutes.
 
-It prints your letter, puts it in an envelope with postage and mails it by USPS, from $1.67 for one page, with no account
-needed.
+Building it into something? `npm install mailmanapi`, then see
+[In code, the command line or an AI agent](#in-code-the-command-line-or-an-ai-agent).
 
-Your program can mail by itself: with a live key and a prepaid balance, `send: true` prints and mails a letter or postcard in
-one call, up to a price you set, and nobody clicks anything. Repeat the call with the same `idempotencyKey` and it never
-mails twice. We remember the key for 2 years. Or your user pays: a draft is free and needs no account or key, and its
-`approval_url` is a hosted checkout page with the print preview and the price. We mail it once they pay there.
+## Mail one letter, with nothing to install
+
+Open a link to the order form with the letter and both addresses already in it. ChatGPT, Claude or any other assistant can
+write that link for you from this example:
+
+```text
+https://mailmanapi.com/send?ref=ai-link#service=first_class&to_name=R.%20Okafor&to_line1=700%20Poplar%20St&to_city=Macon&to_state=GA&to_zip=31201&from_name=Sam%20Rivera&from_line1=206%20Washington%20St%20SW&from_city=Atlanta&from_state=GA&from_zip=30334&letter=Dear%20R.%20Okafor%2C%0A%0AI%20moved%20out%20of%2012%20Elm%20Court%20on%20November%2030.%20Please%20return%20my%20%241%2C450%20deposit%20within%2014%20days.%0A%0ASincerely%2C%0ASam%20Rivera
+```
+
+`service` is `first_class`, `certified` or `certified_err`, which adds the return receipt. Percent-encode every value. You
+check the pages and pay there; nothing is mailed or charged before that. The form fills in when a person opens the link in a
+browser. An assistant that opens it sees an empty form, because only a browser reads the part after the `#`.
+
+## In code, the command line or an AI agent
+
+This package is the Node SDK and command line, plus a stdio MCP server. (Not related to GNU Mailman, the mailing-list
+software.)
 
 ```sh
 npm install mailmanapi
@@ -18,7 +32,7 @@ npm install mailmanapi
 
 Node 18 or later. No dependencies.
 
-## Try it in a minute
+### Try it in a minute
 
 A test key needs no account, and nothing it sends is printed or charged.
 
@@ -35,6 +49,13 @@ npx mailmanapi simulate mp_your_letter --step receipt_ready
 
 Put the id it printed in place of `mp_your_letter`. The letter goes through every step at once, ending with the signed
 return receipt.
+
+### Who pays
+
+Your program can mail by itself: with a live key and a prepaid balance, `send: true` prints and mails a letter or postcard in
+one call, up to a price you set, and nobody clicks anything. Repeat the call with the same `idempotencyKey` and it never
+mails twice. We remember the key for 2 years. Or your user pays: a draft is free and needs no account or key, and its
+`approval_url` is a hosted checkout page with the print preview and the price. We mail it once they pay there.
 
 ## From the command line
 
