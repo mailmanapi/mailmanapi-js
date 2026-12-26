@@ -20,10 +20,10 @@ export interface PostalAddress {
   zip: string;
 }
 
-/** Letters take `color` and print one-sided; postcards take only `size`, which they require. */
+/** Letters take `color` and `duplex`; postcards take only `size`, which they require. */
 export interface MailOptions {
   color?: boolean;
-  /** @deprecated Letters print one-sided. Leave this out: `true` is refused. */
+  /** Print a First-Class or Certified letter on both sides of the paper. It never costs more than one side. */
   duplex?: boolean;
   size?: PostcardSize;
 }
@@ -136,6 +136,10 @@ export interface Mailpiece {
   payment?: Record<string, unknown> | null;
   cancel_until?: string | null;
   timeline?: TimelineEvent[];
+  /** Your own number for it, as you sent it. Never printed. */
+  reference?: string | null;
+  /** The same letter to the same address, approved with your key in the 24 hours before. */
+  possible_duplicate?: { id: string; approved_at: string } | null;
   next_step: string;
   created_at?: string;
   updated_at?: string;

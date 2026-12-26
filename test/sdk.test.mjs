@@ -194,12 +194,12 @@ test("cancel, listMail, getReceipt and verifyAddress hit the right paths, and a 
   try {
     const api = new MailmanAPI({ baseUrl: srv.url, apiKey: "mm_test_example" });
     assert.equal((await api.cancel(`${srv.url}/l/mp_abcdefghijklmnopqrst?t=tok`)).state, "canceled");
-    assert.equal((await api.listMail({ limit: 5, updatedSince: new Date("2026-12-23T10:00:00Z") })).next_cursor, null);
+    assert.equal((await api.listMail({ limit: 5, reference: "INV-1042", updatedSince: new Date("2026-12-23T10:00:00Z") })).next_cursor, null);
     assert.deepEqual(Buffer.from(await api.getReceipt("mp_abcdefghijklmnopqrst")), pdf);
     assert.equal((await api.verifyAddress(to)).status, "deliverable");
     await assert.rejects(api.getReceipt("mp_earlyearlyearlyearly"), e => e instanceof MailmanAPIError && e.code === "receipt_not_ready");
     assert.deepEqual(srv.requests.slice(0, 4).map(r => `${r.method} ${r.url}`), ["POST /v1/mail/mp_abcdefghijklmnopqrst/cancel?t=tok",
-      "GET /v1/mail?limit=5&updated_since=2026-12-23T10%3A00%3A00.000Z", "GET /v1/mail/mp_abcdefghijklmnopqrst/receipt", "POST /v1/addresses/verify"]);
+      "GET /v1/mail?limit=5&updated_since=2026-12-23T10%3A00%3A00.000Z&reference=INV-1042", "GET /v1/mail/mp_abcdefghijklmnopqrst/receipt", "POST /v1/addresses/verify"]);
     assert.deepEqual(srv.requests[3].body, { address: to });
   } finally { await srv.close(); }
 });

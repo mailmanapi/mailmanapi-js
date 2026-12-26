@@ -62,6 +62,7 @@ Lists each product and service with its starting price.`,
   --file F.pdf      A letter PDF to count the pages of
   --size S          Postcard size: 4x6, 6x9 or 6x11
   --color           Print the letter in color
+  --duplex          Print the letter on both sides of the paper
   --json
 
 Example: mailmanapi quote --service certified --pages 2`,
@@ -84,6 +85,7 @@ mails nothing) and your own --idempotency-key, so running it again never mails i
   --front FILE         Postcard front: a PNG, JPEG or one-page PDF
   --size S             Postcard size: 4x6, 6x9 or 6x11 (postcard back: --text or --file)
   --color              Print the letter in color
+  --duplex             Print the letter on both sides of the paper
   --notify-email E     Email the approval link to this person once the draft is ready
   --found-via TEXT     Who you are and how you found MailmanAPI (sent as found_via)
   --idempotency-key K  Reuse to retry the same draft without making a second one
@@ -206,7 +208,7 @@ export async function main(argv: string[]): Promise<number> {
     options: {
       json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
       "base-url": { type: "string" }, service: { type: "string" }, product: { type: "string" },
-      pages: { type: "string" }, file: { type: "string" }, size: { type: "string" }, color: { type: "boolean" },
+      pages: { type: "string" }, file: { type: "string" }, size: { type: "string" }, color: { type: "boolean" }, duplex: { type: "boolean" },
       to: { type: "string" }, from: { type: "string" }, text: { type: "string" }, front: { type: "string" },
       "notify-email": { type: "string" }, "found-via": { type: "string" }, "idempotency-key": { type: "string" },
       ref: { type: "string" }, token: { type: "string" }, "approval-hash": { type: "string" },
@@ -233,7 +235,7 @@ export async function main(argv: string[]): Promise<number> {
   const product = (values.product ?? "letter") as Product;
   const options = product === "postcard"
     ? (values.size ? { size: values.size as "4x6" } : undefined)
-    : (values.color ? { color: true } : undefined);
+    : (values.color || values.duplex ? { ...(values.color ? { color: true } : {}), ...(values.duplex ? { duplex: true } : {}) } : undefined);
   const needService = () => {
     if (!values.service) throw new UsageError(`--service is required: ${SERVICES.join(", ")}.`);
     return values.service as Service;

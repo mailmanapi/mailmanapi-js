@@ -35,6 +35,8 @@ export interface ListMailOptions {
   cursor?: string;
   /** Only pieces that changed after this time, the latest change first. */
   updatedSince?: Date | string;
+  /** Only pieces with exactly this `reference`: your own invoice or matter number. */
+  reference?: string;
 }
 
 export interface Balance {
@@ -130,6 +132,7 @@ export class MailmanAPI {
     if (options.limit !== undefined) query.limit = String(options.limit);
     if (options.cursor) query.cursor = options.cursor;
     if (options.updatedSince) query.updated_since = new Date(options.updatedSince).toISOString();
+    if (options.reference) query.reference = options.reference;
     return this.request<MailPage>("GET", "/v1/mail", { query });
   }
 

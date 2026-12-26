@@ -40,7 +40,7 @@ async function mailReminder(invoice) {
     reference: invoice.number, // comes back with the letter and in webhooks, and is never printed
     send: true,
     max_total_cents: 300,      // refuse to pay more than $3.00
-    hold_on_warning: true,     // a doubtful address or a blank left in waits as a draft
+    hold_on_warning: true,     // a doubtful address, a blank left in or a repeat waits as a draft
   }, { idempotencyKey: `invoice-${invoice.number}-reminder` }); // a retry never mails it twice
 }
 

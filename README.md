@@ -140,7 +140,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
     ...request,
     send: true,
     max_total_cents: 1500, // never pay more than this
-    hold_on_warning: true, // a doubtful address or a blank left in waits as a draft
+    hold_on_warning: true, // a doubtful address, a blank left in or a repeat waits as a draft
   }, { idempotencyKey: `invoice-${invoice.id}-reminder` });
   ```
 
@@ -174,7 +174,8 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
   letter or the price.
 - `getMail` takes the full private `mail_url`, or an id when you use the key that made the piece.
 - `getReceipt(id)` is the signed return receipt as PDF bytes, once a `certified_err` letter's `state` is `receipt_ready`.
-- `listMail({ updatedSince })` lists what changed since then, and `verifyAddress(address)` checks an address first.
+- `options: { duplex: true }` prints a First-Class or Certified letter on both sides of the paper. It never costs more.
+- `listMail({ reference: "INV-1042" })` finds a letter by your own number, `listMail({ updatedSince })` lists what changed since then, and `verifyAddress(address)` checks an address first.
 - With a test key, `simulate(id, "delivered")` moves a piece there now, and your webhook gets each step within seconds.
 - `createTestKey()`, `listWebhooks()`, `deleteWebhook(id)`, `listMailTypes()`, `getBalance()`, `topUp()` and `approve(id, approvalHash)` cover the rest.
 - Worked examples by task: [docs/examples.md](https://github.com/mailmanapi/mailmanapi-js/blob/main/docs/examples.md).
