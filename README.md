@@ -5,8 +5,9 @@ Send real US letters, Certified Mail and postcards from a link, Node, the comman
 One page by Certified Mail is $9.80, or $13.16 with an electronic return receipt. First-Class costs much less, and the form
 shows the exact price before you pay. No account needed. You pay by card, and you can cancel for 30 minutes.
 
-Building it into something? `npm install mailmanapi`, then see
-[In code, the command line or an AI agent](#in-code-the-command-line-or-an-ai-agent).
+Building it into something? In Node, `npm install mailmanapi`, then see
+[In code, the command line or an AI agent](#in-code-the-command-line-or-an-ai-agent). In Python it's
+[`pip install mailmanapi-sdk`](https://pypi.org/project/mailmanapi-sdk/), then `import mailmanapi`.
 
 ## Mail one letter, with nothing to install
 

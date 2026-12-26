@@ -30,6 +30,8 @@ export interface MailEvent {
     replaces: string | null;
     /** On `mail.replaced`: the version your customer approved instead. */
     replaced_by: string | null;
+    /** Why USPS couldn't deliver it, on the events about that and on `mail.returned`. */
+    delivery_problem: { code: "refused" | "unclaimed" | "recipient_moved" | "address_problem" } | null;
     /** The day it goes to USPS, for a letter with a mailing date. */
     send_date: string | null;
   };

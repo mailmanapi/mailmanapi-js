@@ -166,6 +166,8 @@ export interface Mailpiece {
   cancel_until?: string | null;
   /** The day it goes to USPS, when you gave one. A day USPS is closed moves to the next mailing day. */
   send_date?: string;
+  /** The street as it prints on the envelope, when USPS's list shortens its name ("1200 Ptree St NE"). The letter keeps your spelling. */
+  envelope_street?: string;
   /** We couldn't fully confirm the recipient's address. On a draft, and in the answer to `send: true`. */
   address_warning?: { code: string; message: string };
   /** The same about the sender's address, where USPS returns what it can't deliver. */

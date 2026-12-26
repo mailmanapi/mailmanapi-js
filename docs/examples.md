@@ -90,6 +90,36 @@ const january = await mailman.listMail({ createdSince: "2027-01-01", createdBefo
 
 The price comes out of your balance when you send it. Sundays and postal holidays move to the next mailing day.
 
+## Let your staff approve letters in your own program
+
+Leave `send` out and you get a draft: every page as a PDF, the price, and a word about the address if it's doubtful. Show them
+that. When they press Approve, call `approve` with the draft's `approval_hash`, and the letter is paid from your balance. The
+hash covers the pages and the price, so what they saw is what we mail. A live key needs "My program" under "Who approves each
+letter?" for this. A test key does it as it is.
+
+```js
+const draft = await mailman.createMail({
+  product: "letter",
+  service: "certified_err",
+  from,
+  to,
+  document: { text: "Rent for unit 12 is past due..." },
+  reference: "unit-12",
+}, { idempotencyKey: "notice-unit-12-january" });
+
+const pdf = await mailman.getPreview(draft.id);   // show them the pages
+console.log(draft.total_cents);                   // and the price
+console.log(draft.address_warning?.message);      // and what's doubtful
+
+const letter = await mailman.approve(draft.id, draft.approval_hash);  // they pressed Approve
+console.log(letter.state, letter.cancel_until);                       // paid, and until when it can be stopped
+
+await mailman.cancel(letter.id);                  // they changed their mind within 30 minutes
+```
+
+For your customer, `mailman.getRecord(letter.id, { forCustomer: true })` is the proof as one PDF, without the price and
+without our name.
+
 ## Let each user pay for their own letter
 
 This needs no payment code. Make a draft on your server and send the user to `approval_url`, a hosted checkout page. They see
@@ -207,7 +237,8 @@ Cloudflare Worker, use `verifyWebhook(await request.text(), request.headers, sec
 
 Events: `mail.paid`, `mail.submitted`, `mail.printed`, `mail.mailed`, `mail.in_transit`, `mail.delivered`,
 `mail.receipt_ready`, `mail.returned`, `mail.canceled`, `mail.replaced`, `mail.failed`, `mail.refunded`, `mail.delivery_attempted`,
-`mail.refused`, `mail.unclaimed` and `mail.address_problem`.
+`mail.refused`, `mail.unclaimed` and `mail.address_problem`. In those and in `mail.returned`,
+`data.delivery_problem.code` says why: `refused`, `unclaimed`, `recipient_moved` or `address_problem`.
 
 ## Check on letters from a scheduled job
 
