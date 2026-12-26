@@ -88,6 +88,10 @@ export interface CreateMailRequest {
   found_via?: string;
   /** Your own label for the piece (an invoice, matter or unit number), up to 40 characters. Never printed. */
   reference?: string;
+  /** When your customer approves on our page: where its "Back to your-site.com" button leads afterwards. `https://`, or `http://localhost` while you build. */
+  return_url?: string;
+  /** `false` takes Edit off the approval page. Left out, your customer can change the letter, and the new version takes this one's place. */
+  allow_edits?: boolean;
   /**
    * Mail it in this one call, paid from your prepaid balance. Needs a live key whose owner turned on "Send without
    * human approval" with a monthly cap; a test key runs it for free. Pass `idempotencyKey` with it. You can cancel
@@ -141,6 +145,14 @@ export interface Mailpiece {
   delivery_problem?: { code: "refused" | "unclaimed" | "address_problem"; message: string; at: string };
   /** Your own number for it, as you sent it. Never printed. */
   reference?: string | null;
+  /** Your customer changed the letter on our page: the ID you got when you made it. */
+  replaces?: string;
+  /** Your customer changed this letter and approved the new version: the ID to follow now. This one is `canceled`. */
+  replaced_by?: string;
+  /** The private page of the piece that took this one's place. */
+  replacement_url?: string | null;
+  return_url?: string;
+  allow_edits?: false;
   /** The same letter to the same address, approved with your key in the 24 hours before. */
   possible_duplicate?: { id: string; approved_at: string } | null;
   next_step: string;

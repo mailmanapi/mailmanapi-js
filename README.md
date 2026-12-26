@@ -159,7 +159,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
     let event;
     try { event = verifyWebhook(req.body, req.headers, process.env.WEBHOOK_SECRET); }
     catch (err) {
-      console.error(err.message);
+      console.error(err);
       return res.sendStatus(400);
     }
 

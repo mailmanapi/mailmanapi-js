@@ -8,6 +8,7 @@ export interface MailEvent {
   type:
     | "mail.paid" | "mail.submitted" | "mail.printed" | "mail.mailed" | "mail.in_transit" | "mail.delivered"
     | "mail.receipt_ready" | "mail.returned" | "mail.canceled" | "mail.failed" | "mail.refunded"
+    | "mail.replaced"
     | "mail.delivery_attempted" | "mail.refused" | "mail.unclaimed" | "mail.address_problem";
   /** When it happened. */
   timestamp: string;
@@ -25,6 +26,10 @@ export interface MailEvent {
     tracking_number: string | null;
     /** Set when this is a free replacement: the letter it replaces. */
     reprint_of: string | null;
+    /** Your customer changed the letter on our page: the ID you got when you made it. */
+    replaces: string | null;
+    /** On `mail.replaced`: the version your customer approved instead. */
+    replaced_by: string | null;
   };
 }
 
@@ -55,7 +60,7 @@ const TOLERANCE_SECONDS = 300;
  * Checks that a webhook came from MailmanAPI and returns its event. `body` is the raw request body, before any JSON
  * parsing. `secret` is the webhook's `whsec_...` signing secret. Throws a WebhookVerificationError when it doesn't match.
  */
-export function verifyWebhook(body: string | Uint8Array, headers: HeaderSource, secret: string): WebhookEvent {
+export function verifyWebhook(body: string | Uint8Array, headers: HeaderSource, secret: string | undefined): WebhookEvent {
   if (typeof body !== "string" && !(body instanceof Uint8Array)) {
     throw new TypeError("verifyWebhook needs the raw request body, not parsed JSON. In Express, use express.raw({ type: \"*/*\" }) on this route.");
   }
