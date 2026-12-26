@@ -15,8 +15,10 @@ export interface BridgeOptions {
   apiKey?: string;
   /** Your package's name and version, such as "acme-mail/1.2.0", if it wraps this bridge. Added to the User-Agent. */
   client?: string;
-  input?: NodeJS.ReadableStream;
-  output?: NodeJS.WritableStream;
+  /** A Node stream, such as process.stdin. Written out, so a project without @types/node compiles. */
+  input?: { on(event: string, listener: (...args: any[]) => void): unknown };
+  /** A Node stream, such as process.stdout. */
+  output?: { write(text: string): unknown };
   /** Where diagnostics go. Default stderr. */
   log?: (line: string) => void;
   verbose?: boolean;
@@ -121,7 +123,7 @@ export async function runBridge(options: BridgeOptions = {}): Promise<void> {
     }
   }
 
-  const lines = createInterface({ input, crlfDelay: Infinity });
+  const lines = createInterface({ input: input as NodeJS.ReadableStream, crlfDelay: Infinity });
   for await (const raw of lines) {
     const line = raw.trim();
     if (!line) continue;
