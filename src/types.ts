@@ -260,7 +260,6 @@ export interface AddressRow {
   city?: string | null;
   state?: string | null;
   zip?: string | number | null;
-  [column: string]: unknown;
 }
 
 /** One answer for each row, in the order you sent them. */

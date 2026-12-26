@@ -187,7 +187,7 @@ export class MailmanAPI {
   }
 
   /** Checks up to 300 addresses in one call, such as a spreadsheet's rows. `results` has an answer for each, in the same order. */
-  verifyAddresses(addresses: AddressRow[]): Promise<AddressCheckList> {
+  verifyAddresses(addresses: readonly (AddressRow | Record<string, unknown>)[]): Promise<AddressCheckList> {
     return this.request<AddressCheckList>("POST", "/v1/addresses/verify-list", { body: { addresses } });
   }
 
