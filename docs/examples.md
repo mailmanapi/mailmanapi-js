@@ -130,7 +130,7 @@ await saveReceipt(notice.id);
 ```
 
 If the letter was refused or nobody picked it up, there is no receipt. `delivery_problem` says which it was, and `state` becomes
-`returned` when the letter is back.
+`returned` when USPS sends it back.
 
 ## Get a webhook when a letter is delivered
 
