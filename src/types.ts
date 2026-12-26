@@ -158,8 +158,8 @@ export interface Mailpiece {
   /** The pages have color and the letter prints in black and white. The message says what color would cost. */
   color_warning?: { code: string; message: string };
   timeline?: TimelineEvent[];
-  /** Why USPS couldn't hand it over. Present from the day USPS says so, and once the piece is `returned`. */
-  delivery_problem?: { code: "refused" | "unclaimed" | "address_problem"; message: string; at: string };
+  /** Why USPS couldn't hand it over. Present from the day USPS says so, and once the piece is `returned`. `recipient_moved`: they moved and left no new address. */
+  delivery_problem?: { code: "refused" | "unclaimed" | "address_problem" | "recipient_moved"; message: string; at: string };
   /** Your own number for it, as you sent it. Never printed. */
   reference?: string | null;
   /** Your customer changed the letter on our page: the ID you got when you made it. */
@@ -210,9 +210,9 @@ export interface MailPage {
   next_cursor: string | null;
 }
 
-/** The steps `simulate` can take a test piece to. After `refused`, `unclaimed` or `address_problem`, `returned` brings it back. */
+/** The steps `simulate` can take a test piece to. After `refused`, `unclaimed`, `address_problem` or `recipient_moved`, `returned` brings it back. */
 export type SimulatedStep = "printed" | "mailed" | "in_transit" | "delivery_attempted" | "refused" | "unclaimed" | "address_problem"
-  | "delivered" | "receipt_ready" | "returned";
+  | "recipient_moved" | "delivered" | "receipt_ready" | "returned";
 
 export interface TestKey {
   /** Shown only in this answer. */
