@@ -33,6 +33,28 @@ export interface MailEvent {
   };
 }
 
+/**
+ * Your prepaid balance runs low. `balance.low`: a letter brought it under your amount. `balance.empty`: a letter couldn't be
+ * sent because it is too low, and is saved as a draft. Live webhooks only.
+ */
+export interface BalanceEvent {
+  /** The same on every retry, so skip an id you have already handled. */
+  id: string;
+  type: "balance.low" | "balance.empty";
+  timestamp: string;
+  mode: "test" | "live";
+  data: {
+    /** What is left, in US cents. */
+    balance_cents: number;
+    /** The amount under which you hear from us. You set it in Account. */
+    low_balance_cents: number;
+    /** The letter that brought the balance there, or the draft that waits for it. */
+    mail_id: string;
+    /** Where you sign in and add funds. */
+    top_up_url: string;
+  };
+}
+
 /** What "Send a test event" sends. */
 export interface TestEvent {
   id: string;
@@ -42,7 +64,7 @@ export interface TestEvent {
   data: Record<string, unknown>;
 }
 
-export type WebhookEvent = MailEvent | TestEvent;
+export type WebhookEvent = MailEvent | BalanceEvent | TestEvent;
 
 /** The request isn't one we signed with this secret, or it is too old. Answer 400 and do nothing else. */
 export class WebhookVerificationError extends Error {

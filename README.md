@@ -175,6 +175,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - `getMail` takes the full private `mail_url`, or an id when you use the key that made the piece.
 - `getReceipt(id)` is the signed return receipt as PDF bytes, once a `certified_err` letter's `state` is `receipt_ready`.
 - `getRecord(id)` is one PDF for your files: the letter, both addresses, the payment, every USPS scan and the receipt. `getPreview(id)` is the letter as it will print, and `getPageImage(id, 1)` one page of it as a PNG.
+- Before your prepaid balance runs out, your live webhook gets `balance.low`, and `balance.empty` when a letter had to wait. `testWebhook(id, "balance.low")` sends you one now.
 - `testWebhook(id)` sends your server a signed event now and says what it answered. `listWebhookDeliveries(id)` shows what was sent lately, `resumeWebhook(id)` starts a paused one again, and `rotateWebhookSecret(id)` makes a new secret.
 - `options: { duplex: true }` prints a First-Class or Certified letter on both sides of the paper. It never costs more.
 - `listMail({ reference: "INV-1042" })` finds a letter by your own number, `listMail({ updatedSince })` lists what changed since then, `verifyAddress(address)` checks an address first, and `verifyAddresses(rows)` up to 300 in one call.

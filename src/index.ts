@@ -5,6 +5,6 @@ export type { ApiErrorBody, UnsentDraft } from "./errors.js";
 export { runBridge, parseSse, DEFAULT_MCP_URL, BRIDGE_USER_AGENT } from "./bridge.js";
 export type { BridgeOptions } from "./bridge.js";
 export { verifyWebhook, WebhookVerificationError } from "./webhook.js";
-export type { MailEvent, TestEvent, WebhookEvent } from "./webhook.js";
+export type { BalanceEvent, MailEvent, TestEvent, WebhookEvent } from "./webhook.js";
 export { VERSION } from "./version.js";
 export type * from "./types.js";

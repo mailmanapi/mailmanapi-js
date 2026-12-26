@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
 import type { AddressCheck, AddressCheckList, AddressRow, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
 import { VERSION } from "./version.js";
+import type { BalanceEvent } from "./webhook.js";
 
 export const DEFAULT_BASE_URL = "https://mailmanapi.com";
 export const USER_AGENT = `mailman-sdk/${VERSION} (node)`;
@@ -246,9 +247,9 @@ export class MailmanAPI {
     return this.request<Webhook>("DELETE", `/v1/webhooks/${encodeURIComponent(id)}`);
   }
 
-  /** Sends a signed test event to your server now, and says what it answered. */
-  testWebhook(id: string): Promise<WebhookTest> {
-    return this.request<WebhookTest>("POST", `/v1/webhooks/${encodeURIComponent(id)}/test`);
+  /** Sends a signed test event to your server now, and says what it answered. Name a balance event to try that one. */
+  testWebhook(id: string, type?: BalanceEvent["type"]): Promise<WebhookTest> {
+    return this.request<WebhookTest>("POST", `/v1/webhooks/${encodeURIComponent(id)}/test`, type ? { body: { type } } : {});
   }
 
   /** What we sent lately, what your server answered, and when we try again. */
