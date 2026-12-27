@@ -9,7 +9,9 @@ export interface MailEvent {
     | "mail.paid" | "mail.submitted" | "mail.printed" | "mail.mailed" | "mail.in_transit" | "mail.delivered"
     | "mail.receipt_ready" | "mail.returned" | "mail.canceled" | "mail.failed" | "mail.refunded"
     | "mail.replaced"
-    | "mail.delivery_attempted" | "mail.refused" | "mail.unclaimed" | "mail.address_problem";
+    | "mail.delivery_attempted" | "mail.refused" | "mail.unclaimed" | "mail.address_problem"
+    /** A letter made while its address couldn't be checked has been checked. `data.address_check` says what we found. */
+    | "mail.address_checked";
   /** When it happened. */
   timestamp: string;
   mode: "test" | "live";
@@ -34,6 +36,8 @@ export interface MailEvent {
     delivery_problem: { code: "refused" | "unclaimed" | "recipient_moved" | "address_problem" } | null;
     /** The day it goes to USPS, for a letter with a mailing date. */
     send_date: string | null;
+    /** Only on `mail.address_checked`: the letter's `address_status` now, and the code of its `address_warning` or null. */
+    address_check?: { status: "deliverable" | "unconfirmed"; warning: string | null };
   };
 }
 

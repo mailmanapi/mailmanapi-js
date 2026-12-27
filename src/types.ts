@@ -202,6 +202,8 @@ export interface Mailpiece {
   proof?: { address_layout: { kind: "separate_sheet" | "first_page"; windows: { x_pt: number; y_pt: number; w_pt: number; h_pt: number; page: 0 | 1 }[] }; [key: string]: unknown };
   /** SHA-256 of the PDF we print from. It doesn't change after approval. */
   document_sha256?: string;
+  /** When the buyer deleted our copy of the document on its page. `preview_url` answers 404 from then on. The mailing record keeps every date and `document_sha256`. */
+  document_deleted_at?: string;
   /** Who prints it. In test mode the printer is simulated and called `fake`. */
   route?: { provider: string; provider_product: string };
   /** Where the draft was made: `api`, `mcp` or our own form (`counter`). */
