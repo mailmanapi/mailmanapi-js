@@ -271,7 +271,7 @@ one, then set `MAILMANAPI_KEY` (or pass `new MailmanAPI({ apiKey })`). The CLI a
 token.
 
 - A **test key** runs every piece through a simulated print partner. Nothing is printed, mailed or charged, so you can
-  try the whole flow, approval included, for free. Made without an account it makes 100 test letters a day. One from your
+  try the whole flow, approval included, for free. Made without an account it makes 1,000 test letters a day. One from your
   free account has no daily count and can have more than one webhook.
 - A **live key** sees only its own pieces and can read the account's balance. It approves from prepaid balance
   (`approve`, or the `approve_mail` tool) only when the account owner turned on auto-send for that key and set a cap.
