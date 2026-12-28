@@ -209,8 +209,8 @@ MailmanAPI's MCP server is hosted at `https://mailmanapi.com/mcp` with no sign-i
 use that. If it only runs local commands, use `npx -y mailmanapi mcp`, which passes each message to the hosted server
 unchanged and writes the answers back over stdio. The same server is also a package of its own,
 [postal-mail-mcp](https://github.com/mailmanapi/postal-mail-mcp). Either way the agent gets the same tools: `list_mail_types`,
-`quote_mail`, `send_mail`, `get_mail`, `list_mail`, `cancel_mail`, `verify_address`, `get_balance`, `approve_mail` and
-`bundle_approvals`.
+`quote_mail`, `send_mail`, `draft_letters`, `change_letters`, `draft_contractor_notice`, `get_mail`, `list_mail`, `cancel_mail`,
+`verify_address`, `get_balance`, `approve_mail` and `bundle_approvals`.
 
 **Claude Code**
 
