@@ -279,6 +279,8 @@ export interface TestKey {
   mode: "test";
   /** Where to make a key for real mail. */
   account_url: string;
+  /** What this key does, and how the same code mails real letters. */
+  next_step: string;
 }
 
 export interface Webhook {
