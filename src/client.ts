@@ -290,7 +290,9 @@ export class MailmanAPI {
 
     let res: Response;
     try {
-      res = await this.fetchImpl(url, {
+      // Cloudflare Workers refuse a fetch that is called as a method of another object ("Illegal invocation").
+      const { fetchImpl } = this;
+      res = await fetchImpl(url, {
         method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body),
         signal: AbortSignal.timeout(this.timeoutMs),
       });

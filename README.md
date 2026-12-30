@@ -5,9 +5,36 @@ AI agent, through [MailmanAPI](https://mailmanapi.com). It prints your letter, p
 One page by Certified Mail is $9.80, or $13.16 with an electronic return receipt. First-Class costs much less, and the form
 shows the exact price before you pay. No account needed. You pay by card, and you can cancel for 30 minutes.
 
-Building it into something? In Node, `npm install mailmanapi`, then see
-[In code, the command line or an AI agent](#in-code-the-command-line-or-an-ai-agent). In Python it's
+Building it into something? [Test a whole letter](#test-a-letter-from-your-code-without-an-account) from your code first, free and
+without an account, then see [all of it](#in-code-the-command-line-or-an-ai-agent). In Python it's
 [`pip install mailmanapi-sdk`](https://pypi.org/project/mailmanapi-sdk/), then `import mailmanapi`.
+
+## Test a letter from your code, without an account
+
+`npm install mailmanapi`, then run this as it is. It gets a free test key, sends one letter and takes it to delivered. You see the PDF we'd
+print. Nothing is printed or charged.
+
+```js
+import { MailmanAPI } from "mailmanapi";
+
+const { key } = await new MailmanAPI().createTestKey(); // free, no sign-up
+const mailman = new MailmanAPI({ apiKey: key });
+
+const letter = await mailman.createMail({
+  product: "letter",
+  service: "first_class",
+  from: { name: "Alder Bike Works", line1: "206 Washington St SW", city: "Atlanta", state: "GA", zip: "30334" },
+  to: { name: "Nora Feld", line1: "1600 Pennsylvania Ave NW", city: "Washington", state: "DC", zip: "20500" },
+  document: { text: "Dear Nora,\n\nYour bike is ready.\n\nAlder Bike Works" },
+  send: true,
+}, { idempotencyKey: crypto.randomUUID() });
+
+const done = await mailman.simulate(letter.id, "delivered");
+console.log(done.state, done.preview_url); // delivered, and the PDF we'd print
+```
+
+Your text goes in as it is, so there's no PDF or template to build. HTML, Word files and PDFs work too. Already wrote the code for
+Lob's API? [It runs here after two changes](https://mailmanapi.com/guides/lob-code-without-lob-account).
 
 ## Mail one letter, with nothing to install
 

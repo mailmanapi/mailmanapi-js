@@ -207,3 +207,10 @@ test("cancel, listMail, getReceipt and verifyAddress hit the right paths, and a 
     assert.deepEqual([srv.requests.at(-1).url, srv.requests.at(-1).body], ["/v1/addresses/verify-list", { addresses: rows }]);
   } finally { await srv.close(); }
 });
+
+test("calls fetch on its own, as Cloudflare Workers require", async () => {
+  let self = "not called";
+  const mailman = new MailmanAPI({ baseUrl: "https://mail.example", fetch: function () { self = this; return Promise.resolve(Response.json({ key: "mm_test_x" })); } });
+  await mailman.createTestKey();
+  assert.equal(self, undefined);
+});
