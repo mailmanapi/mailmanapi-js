@@ -45,7 +45,7 @@ Examples:
   mailmanapi quote --service certified_err --pages 1
   mailmanapi send --service certified_err \\
     --to "R. Okafor, 700 Poplar St, Macon, GA 31201" \\
-    --from "Sam Rivera, 206 Washington St SW, Atlanta, GA 30334" \\
+    --from "Sam Rivera, 300 S Adams St, Tallahassee, FL 32301" \\
     --file letter.txt
 
 Docs: https://mailmanapi.com/developers   Prices: https://mailmanapi.com/rates`,
@@ -161,7 +161,7 @@ export function parseAddress(value: string, flag: string): PostalAddress {
   const last = parts[parts.length - 1] ?? "";
   const stZip = last.match(/^(?:(.+?)\s+)?([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/);
   if (!stZip || parts.length < 3) {
-    throw new UsageError(`${flag}: write it as "Name, Street, City, ST ZIP" (for example "Sam Rivera, 206 Washington St SW, Atlanta, GA 30334"), or as JSON.`);
+    throw new UsageError(`${flag}: write it as "Name, Street, City, ST ZIP" (for example "Sam Rivera, 300 S Adams St, Tallahassee, FL 32301"), or as JSON.`);
   }
   const [, cityInLast, state, zip] = stZip;
   const head = parts.slice(0, -1);

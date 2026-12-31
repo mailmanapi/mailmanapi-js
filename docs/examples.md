@@ -17,7 +17,7 @@ import { readFile, writeFile } from "node:fs/promises";
 
 const mailman = new MailmanAPI(); // reads MAILMANAPI_KEY if it is set
 
-const from = { name: "Sam Rivera", line1: "206 Washington St SW", city: "Atlanta", state: "GA", zip: "30334" };
+const from = { name: "Sam Rivera", line1: "300 S Adams St", city: "Tallahassee", state: "FL", zip: "32301" };
 const to = { name: "R. Okafor", line1: "700 Poplar St", city: "Macon", state: "GA", zip: "31201" };
 ```
 
@@ -342,7 +342,7 @@ results.forEach((result, i) => {
 ## How many letters can I mail?
 
 As many as you want. There is no daily or monthly limit on letters, and no minimum. The only cap on spending is the
-monthly one you set on your own live key. One person can pay for up to 100 letters at once with `bundleApprovals`.
+monthly one you set on your own live key. One person can pay for up to 500 letters at once with `bundleApprovals`.
 
 If your server makes the drafts for many users, set a live key. It's free, and a draft needs no balance.
 

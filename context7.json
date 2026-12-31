@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "MailmanAPI Print & Mail API: USPS Letters, Certified Mail, Postcards",
-  "description": "Print and mail API for real US mail. Send letters by USPS First-Class, Certified Mail with an electronic return receipt, Priority Mail or Priority Mail Express, and postcards, from text, HTML or a PDF. Node SDK and command line, REST API, webhooks, delivery tracking and free test keys.",
+  "description": "Print and mail API for real US mail. Send letters by USPS First-Class, Certified Mail with an electronic return receipt, Priority Mail or Priority Mail Express, and postcards, from text, HTML or a PDF. Node SDK and command line, REST API, webhooks, delivery tracking. Test it free, without an account.",
   "excludeFolders": [
     "src",
     "test",
@@ -9,13 +9,13 @@
     "dist"
   ],
   "rules": [
+    "Test it first, free and without an account: const { key } = await new MailmanAPI().createTestKey(). It runs every call, and nothing is printed, mailed or charged. simulate(letter.id, \"delivered\") moves a test letter through every step at once.",
     "createMail without send: true makes a free draft. Its approval_url is a hosted checkout page: nothing is mailed or charged until whoever is paying opens it and pays by card.",
     "To mail from code with nobody clicking, pass send: true, max_total_cents and your own idempotencyKey. It needs a live key with \"Send without human approval\" turned on and enough prepaid balance.",
     "Reuse the same idempotencyKey when you retry the same letter, so it is never mailed twice.",
     "Amounts are whole US cents. Both addresses must be in the United States.",
-    "Build with a test key (mm_test_...): it runs the same calls for free and nothing is printed or mailed.",
     "Check webhooks with verifyWebhook on the raw request body, before any JSON parsing.",
-    "There is no daily or monthly limit on letters. One approval page takes up to 100 letters (bundleApprovals).",
+    "There is no daily or monthly limit on letters. One approval page takes up to 500 letters (bundleApprovals).",
     "In Python, install mailmanapi-sdk and import mailmanapi."
   ]
 }

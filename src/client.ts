@@ -149,7 +149,7 @@ export class MailmanAPI {
     return this.request<Mailpiece>("POST", `/v1/mail/${encodeURIComponent(id)}/cancel`, { body: {}, query: token ? { t: token } : undefined });
   }
 
-  /** Puts up to 100 drafts on one checkout page, so one person pays for all of them once (`POST /v1/approvals/bundle`).
+  /** Puts up to 500 drafts on one checkout page, so one person pays for all of them once (`POST /v1/approvals/bundle`).
    *  Pass each draft's `approval_url` and send them the `approval_url` you get back. */
   bundleApprovals(approvalUrls: string[]): Promise<ApprovalBundle> {
     return this.request<ApprovalBundle>("POST", "/v1/approvals/bundle", { body: { approval_urls: approvalUrls } });
