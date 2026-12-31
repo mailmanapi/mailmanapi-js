@@ -315,4 +315,6 @@ token.
 - Connect an assistant: [mailmanapi.com/assistants](https://mailmanapi.com/assistants)
 - Questions: support@mailmanapi.com
 
+[![Listed on chen.media/mcp](https://chen.media/mcp/badge/com-mailmanapi-mailmanapi.svg)](https://chen.media/mcp/com-mailmanapi-mailmanapi)
+
 MIT license.
