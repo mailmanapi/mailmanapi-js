@@ -1,13 +1,18 @@
 # mailmanapi
 
-Send USPS Certified Mail with the signed return receipt, letters and postcards from a link, Node, the command line or an
-AI agent, through [MailmanAPI](https://mailmanapi.com). It prints your letter, puts it in an envelope with postage and mails it by USPS.
-One page by Certified Mail is $9.80, or $13.16 with an electronic return receipt. One page by First-Class is $1.49, postage
-included, and the form shows the exact price before you pay. No account needed. You pay by card, and you can cancel for 30 minutes.
+Mail a physical letter from an AI agent, Node or the command line: no signup, no account, no API key. The agent writes a
+prefilled URL with the letter and both addresses in it, or calls the API or MCP server and gets a payment link back. A person
+checks the pages and pays by card at checkout, and [MailmanAPI](https://mailmanapi.com) prints the letter and mails it by USPS.
+
+One page is $1.49 by First-Class, $9.80 by USPS Certified Mail or $13.16 with the signed return receipt, postage included and
+no monthly fee. You can cancel for 30 minutes after paying. An agent that can only open web pages needs no POST
+request: it [writes the link](#mail-one-letter-with-nothing-to-install). The whole job as an agent skill, in plain text:
+https://raw.githubusercontent.com/mailmanapi/postal-mail-mcp/main/skills/send-postal-mail/SKILL.md
 
 Building it into something? You or your AI agent can build the whole system and prove it with a test letter before anybody
-signs up: the test key needs no account, no email address and no card. When 25 or more First-Class letters go out in
-one order, one page is $1.25. No monthly fee. [Test a letter](#test-a-letter-from-your-code-without-an-account), then see
+signs up: the test key needs no account, no email address and no card. You need an account only for webhooks and for a
+program that mails by itself from a prepaid balance. From 25 First-Class letters in one order, one page is $1.25.
+[Test a letter](#test-a-letter-from-your-code-without-an-account), then see
 [all of it](#in-code-the-command-line-or-an-ai-agent). In Python it's
 [`pip install mailmanapi-sdk`](https://pypi.org/project/mailmanapi-sdk/), then `import mailmanapi`.
 
@@ -140,7 +145,7 @@ USPS has no electronic return receipt for U.S. territories (such as Puerto Rico)
 ```js
 import { MailmanAPI, MailmanAPIError } from "mailmanapi";
 
-const mailman = new MailmanAPI(); // no key needed to quote or draft
+const mailman = new MailmanAPI(); // no key and no account: a person pays at approval_url
 
 const quote = await mailman.quote({ product: "letter", service: "certified_err", pages: 1 });
 console.log(quote.total_cents); // integer US cents
@@ -301,8 +306,9 @@ There is no daily or monthly limit on letters.
 
 ## API keys (optional)
 
-You don't need a key to quote or draft. `npx mailmanapi test-key` prints a free test key. For real mail, sign in at [mailmanapi.com/account](https://mailmanapi.com/account) to create
-one, then set `MAILMANAPI_KEY` (or pass `new MailmanAPI({ apiKey })`). The CLI and `mailmanapi mcp` send it as a Bearer
+You need no key and no account to mail real letters that a person pays for at `approval_url`. `npx mailmanapi test-key` prints
+a free test key. A live key is for a program that pays from your prepaid balance: create one at
+[mailmanapi.com/account](https://mailmanapi.com/account), then set `MAILMANAPI_KEY` (or pass `new MailmanAPI({ apiKey })`). The CLI and `mailmanapi mcp` send it as a Bearer
 token.
 
 - A **test key** runs every piece through a simulated print partner. Nothing is printed, mailed or charged, so you can
