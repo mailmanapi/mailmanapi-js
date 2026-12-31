@@ -1,4 +1,4 @@
-/** The saved draft, when `createMail` with `send: true` made it but couldn't send it. */
+/** The saved draft, when `createMail` or `createNotice` with `send: true` made it but couldn't send it. */
 export interface UnsentDraft {
   id: string;
   /** Give this to a person to pay by card, or fix the cause and repeat the same call. */

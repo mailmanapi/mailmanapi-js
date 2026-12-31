@@ -1,6 +1,6 @@
 // Names the fields the live API documents that src/types.ts doesn't have. Run before a release: node scripts/check-types.mjs
 import { readFileSync } from "node:fs";
-const PAIRS = { Mailpiece: "Mailpiece", Quote: "Quote", Webhook: "Webhook", WebhookDelivery: "WebhookDelivery", AddressCheck: "AddressCheck", AddressCheckList: "AddressCheckList", DeliveryNotice: "DeliveryNotice", CreateMailRequest: "CreateMail" };
+const PAIRS = { Notice: "Notice", Mailpiece: "Mailpiece", Quote: "Quote", Webhook: "Webhook", WebhookDelivery: "WebhookDelivery", AddressCheck: "AddressCheck", AddressCheckList: "AddressCheckList", DeliveryNotice: "DeliveryNotice", CreateMailRequest: "CreateMail" };
 const src = readFileSync(new URL("../src/types.ts", import.meta.url), "utf8");
 const spec = await (await fetch(process.env.OPENAPI_URL ?? "https://mailmanapi.com/openapi.json")).json();
 let missing = 0;

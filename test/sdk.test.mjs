@@ -214,3 +214,30 @@ test("calls fetch on its own, as Cloudflare Workers require", async () => {
   await mailman.createTestKey();
   assert.equal(self, undefined);
 });
+
+test("notices need a stable key to send and keep the token in the job id", async () => {
+  const id = "job_" + "a".repeat(32) + "." + "b".repeat(41) + "_-";
+  const srv = await mockServer(() => ({ body: { id } }));
+  try {
+    const api = new MailmanAPI({ baseUrl: srv.url, apiKey: "mm_test_x" });
+    const job = { state: "FL", site: "300 S Adams St, Tallahassee, FL 32301" };
+    const send = { ...job, send: true, max_total_cents: 5000 };
+    await assert.rejects(api.createNotice(send), TypeError);
+    assert.equal(srv.requests.length, 0);
+    await api.createNotice(job);
+    await api.createNotice(send, { idempotencyKey: "job-1042" });
+    await api.getNotice(id);
+    await api.approveNotice(id, "hash");
+    await api.cancelNotice(id);
+    assert.ok(srv.requests[0].headers["idempotency-key"].length >= 16);
+    assert.equal(srv.requests[1].headers["idempotency-key"], "job-1042");
+    assert.ok(srv.requests.every(r => r.headers.authorization === "Bearer mm_test_x"));
+    assert.deepEqual(srv.requests.map(r => [r.method, r.url, r.body]), [
+      ["POST", "/v1/notices", job],
+      ["POST", "/v1/notices", send],
+      ["GET", `/v1/notices/${id}`, undefined],
+      ["POST", `/v1/notices/${id}/approve`, { approval_hash: "hash" }],
+      ["POST", `/v1/notices/${id}/cancel`, {}],
+    ]);
+  } finally { await srv.close(); }
+});

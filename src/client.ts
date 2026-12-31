@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
-import type { AddressCheck, AddressCheckList, AddressRow, ApprovalBundle, CreateMailRequest, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
+import type { AddressCheck, AddressCheckList, AddressRow, ApprovalBundle, CreateMailRequest, CreateNoticeInput, Notice, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
 import { VERSION } from "./version.js";
 import type { BalanceEvent } from "./webhook.js";
 
@@ -107,8 +107,8 @@ export class MailmanAPI {
   }
 
   /**
-   * Makes a free draft (`POST /v1/mail`). Nothing is mailed or charged until a person opens `approval_url`, checks
-   * the preview and price, and approves and pays.
+   * Makes a free draft (`POST /v1/mail`). Nothing is mailed or charged until someone pays: a person at
+   * `approval_url`, who sees the preview and the price, or an AI with a wallet at `pay_url`.
    *
    * With `send: true` it is mailed in this one call, from your prepaid balance. That needs your own `idempotencyKey`:
    * a key made up for each call would let a retry mail, and pay for, a second letter.
@@ -122,6 +122,30 @@ export class MailmanAPI {
     const idempotencyKey = options.idempotencyKey ?? newIdempotencyKey();
     return this.request<Mailpiece>("POST", "/v1/mail", {
       body, query: options.ref ? { ref: options.ref } : undefined, headers: { "Idempotency-Key": idempotencyKey } });
+  }
+
+  /** Makes a Florida Notice to Owner or California 20-day preliminary notice. Reuse the same key on retries. */
+  async createNotice(input: CreateNoticeInput, options: { idempotencyKey?: string } = {}): Promise<Notice> {
+    if (input.send && !options.idempotencyKey) {
+      throw new TypeError("createNotice with send: true needs an idempotencyKey so a retry never mails the notice twice.");
+    }
+    return this.request<Notice>("POST", "/v1/notices", {
+      body: input, headers: { "Idempotency-Key": options.idempotencyKey ?? newIdempotencyKey() } });
+  }
+
+  /** Reads the notice and where each copy is. */
+  getNotice(id: string): Promise<Notice> {
+    return this.request<Notice>("GET", `/v1/notices/${encodeURIComponent(id)}`);
+  }
+
+  /** Pays for every copy together. Pass the draft's exact approval_hash. */
+  approveNotice(id: string, approvalHash: string): Promise<Notice> {
+    return this.request<Notice>("POST", `/v1/notices/${encodeURIComponent(id)}/approve`, { body: { approval_hash: approvalHash } });
+  }
+
+  /** Cancels a draft, or every paid copy until cancel_until. */
+  cancelNotice(id: string): Promise<Notice> {
+    return this.request<Notice>("POST", `/v1/notices/${encodeURIComponent(id)}/cancel`, { body: {} });
   }
 
   /** Reads a piece by its full private `mail_url`, or by id (with the creating key, or a token). */

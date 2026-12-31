@@ -190,6 +190,43 @@ const now = await mailman.getMail(notice.id);
 console.log(now.state, now.tracking_number); // the number is there once the letter has gone to print
 ```
 
+## Send a Florida Notice to Owner for each job
+
+Leave out `owner_name` and `owner_address` and we'll look up the owner by the job's address.
+When we find one, `held_on_warning` means nothing went out. The error's draft has the id and price.
+Read the notice to check the owner and any other warnings before you approve it.
+
+```js
+import { createInterface } from "node:readline/promises";
+
+async function sendNotice(job) {
+  try {
+    return await mailman.createNotice({
+      state: "FL", first_day: job.firstDay, site: job.site,
+      hired_by: "contractor", hired_by_name: job.customer,
+      work: "Lumber and building materials", reference: job.number,
+      company_name: "Example Supply Co", signer: "Maria Example",
+      company_address: "300 S Adams St, Tallahassee, FL 32301",
+      send: true, max_total_cents: 5000,
+    }, { idempotencyKey: `nto-${job.number}` });
+  } catch (error) {
+    if (!(error instanceof MailmanAPIError) || error.code !== "held_on_warning" || !error.draft) throw error;
+    const draft = error.draft;
+    const notice = await mailman.getNotice(draft.id);
+    console.log(notice.site, notice.owner, notice.warnings, draft.total_cents);
+    const reader = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      if (await reader.question("Mail every copy? Type yes to approve: ") === "yes") {
+        return await mailman.approveNotice(draft.id, draft.approval_hash);
+      }
+      return notice;
+    } finally {
+      reader.close();
+    }
+  }
+}
+```
+
 ## Save the signed return receipt as a PDF
 
 ```js

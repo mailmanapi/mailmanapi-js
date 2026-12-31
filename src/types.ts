@@ -157,6 +157,9 @@ export interface Mailpiece {
   approval_hash?: string;
   /** Where the person checks the preview and price, then approves and pays. Present while the piece is a draft. */
   approval_url?: string | null;
+  /** For an AI with a wallet of its own, such as Stripe's Link: it pays for the draft here, if the person it works for told it to mail this. Otherwise
+   *  give them `approval_url`. */
+  pay_url?: string;
   /** The piece's private page: timeline, tracking, return receipt. Keep it; it is the only way back in without a key. */
   mail_url: string;
   preview_url?: string | null;
@@ -354,7 +357,103 @@ export interface AddressCheckList {
 export interface ApprovalBundle {
   /** Where one person checks every draft and pays once. */
   approval_url: string;
+  /** For an AI with a wallet of its own, such as Stripe's Link: it pays for the draft here, if the person it works for told it to mail this. Otherwise
+   *  give them `approval_url`. */
+  pay_url?: string;
   /** What the drafts that can be paid for now cost by card, in US cents. */
   total_cents: number;
   pieces: { id: string; state: string; payable: boolean; card_total_cents: number }[];
+}
+
+/** Street, city, state and ZIP Code on one line, or in parts. */
+type NoticeAddress = string | Pick<PostalAddress, "line1" | "line2" | "city" | "state" | "zip">;
+
+export interface CreateNoticeInput {
+  state: "FL" | "CA";
+  /** First day of work or first delivery, YYYY-MM-DD. For goods made to order, the day the making began. */
+  first_day: string;
+  /** Who hired you or ordered from you. sub_subcontractor is for Florida suppliers only. */
+  hired_by: "owner" | "contractor" | "subcontractor" | "sub_subcontractor";
+  hired_by_name: string;
+  site: NoticeAddress;
+  /** What you do or deliver there. */
+  work: string;
+  /** California only, and required there. Estimated total price of your work. */
+  price?: string;
+  /** In Florida leave both owner fields out to look up the owner by the job's address. */
+  owner_name?: string;
+  owner_address?: NoticeAddress;
+  /** General contractor, when someone else hired you. */
+  contractor_name?: string;
+  /** Needed in California, and in Florida when a subcontractor hired you. */
+  contractor_address?: NoticeAddress;
+  /** Florida, hired by the general contractor. Send the contractor a copy too. */
+  contractor_copy?: boolean;
+  /** Florida, hired by a subcontractor's subcontractor. The subcontractor, if known. */
+  subcontractor_name?: string;
+  subcontractor_address?: NoticeAddress;
+  /** California. Name and address of a worker the company still owes wages, if any. */
+  laborer?: string;
+  /** California, unless the owner hired you. "yes" needs lender_name and lender_address. */
+  lender?: "yes" | "none" | "unknown";
+  lender_name?: string;
+  lender_address?: NoticeAddress;
+  company_name: string;
+  company_address: NoticeAddress;
+  signer: string;
+  signer_title?: string;
+  /** Your name or number for the job, up to 40 characters. It isn't printed. */
+  reference?: string;
+  /** Pay from the prepaid balance and mail every copy in this call. */
+  send?: boolean;
+  /** The most you'll pay for all copies, only with send: true. */
+  max_total_cents?: number;
+  /** By default a send waits when we looked up the owner or the job was paid for before. */
+  hold_on_warning?: boolean;
+  found_via?: string;
+}
+
+export interface Notice {
+  id: string;
+  object: "notice";
+  mode: "test" | "live";
+  status: "draft" | "print_yourself" | "paid" | "mailed" | "delivered" | "problem" | "canceled";
+  state: "FL" | "CA";
+  reference: string | null;
+  site: string;
+  first_day: string;
+  /** from_record says where we found the owner. Null when you named them. */
+  owner: { name: string; address: string; from_record: string | null } | null;
+  recipients: Array<{
+    /** Read this copy with getMail. Null when we don't mail it. */
+    mail_id: string | null;
+    role: string;
+    name: string;
+    address: string;
+    address_as_given?: string;
+    state: string | null;
+    tracking_number: string | null;
+    total_cents: number;
+    problem?: string;
+  }>;
+  /** All copies together, everything included, in US cents. */
+  total_cents: number;
+  /** Last safe day to approve by 7 PM Eastern, YYYY-MM-DD. */
+  order_by: string | null;
+  deadline: string | null;
+  warnings: Array<{
+    code: "owner_from_record" | "already_paid" | "job_address" | "sender_address" | "recipient_address";
+    message: string;
+  }>;
+  /** Null once nothing is left to approve. */
+  approval_hash: string | null;
+  /** Private page to read, change and pay for the notice. */
+  notice_url: string;
+  pdf_url: string;
+  print_url: string;
+  /** One PDF with the notice, tracking numbers and signed receipts. */
+  proof_url: string | null;
+  cancel_until: string | null;
+  created_at: string;
+  next_step: string;
 }
