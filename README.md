@@ -184,7 +184,8 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - `document: { docx_base64 }` mails a Word file as it looks in Word, with its letterhead, pictures and tables.
 - `document: { text, attachments: [{ pdf_base64 }] }` prints an invoice, a contract or a photo behind the letter.
 - One person can pay for up to 500 letters at once: `mailman.bundleApprovals(drafts.map(d => d.approval_url))` returns one
-  hosted checkout page for all of them. From 25 letters of a kind in one order, each costs less.
+  hosted checkout page for all of them. From 25 letters of a kind in one order, each costs less. Nobody should have to click?
+  `mailman.approveOrder(order.approval_url, order.total_cents)` pays for all of them from your balance.
 - To hear about each change, call `mailman.createWebhook(url)` once, or add your server's address under
   [Webhooks](https://mailmanapi.com/account/webhooks) in your account. Keep the `secret` it answers with, and check every
   request with `verifyWebhook`. It needs the raw body, so in Express:

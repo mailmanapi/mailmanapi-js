@@ -365,6 +365,20 @@ export interface ApprovalBundle {
   pieces: { id: string; state: string; payable: boolean; card_total_cents: number }[];
 }
 
+/** An order `approveOrder` paid for from your balance. */
+export interface MailedOrder {
+  approved: number;
+  total_cents: number;
+  /** What the prepaid balance holds now, in US cents. */
+  balance_cents: number;
+  /** Until then each letter can be canceled, and what it cost goes back to the balance. */
+  cancel_until: string | null;
+  /** The order's private page, with every letter and its status. */
+  order_url: string;
+  /** `warning` says what to look at, such as an address USPS doesn't list. The letter goes out unless you cancel it before `cancel_until`. */
+  pieces: { id: string; reference: string | null; state: string; total_cents: number; warning: string | null }[];
+}
+
 /** Street, city, state and ZIP Code on one line, or in parts. */
 type NoticeAddress = string | Pick<PostalAddress, "line1" | "line2" | "city" | "state" | "zip">;
 

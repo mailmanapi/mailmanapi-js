@@ -346,10 +346,38 @@ const fromPdf = await mailman.createMail({
 console.log(fromPdf.pages, fromPdf.approval_url);
 ```
 
+## Mail this month's letters from your balance, with nobody clicking
+
+Each letter says something different, and all of them go out as one order: from 25 letters, one page is $1.25 instead of $1.49.
+With a test key this runs free and nothing is mailed. For real letters it needs your live key with "Send without human
+approval" turned on, a monthly cap and enough balance. `rows` come from your own system.
+
+```js
+const drafts = [], notMailed = [];
+for (const row of rows) {
+  try {
+    drafts.push(await mailman.createMail({
+      product: "letter", service: "first_class", from, to: row.to,
+      document: { text: row.letter }, reference: row.id,
+    }, { idempotencyKey: `january-${row.id}` })); // run it again after a crash: no letter is made or paid for twice
+  } catch (error) {
+    notMailed.push([row.id, error.message]); // an address USPS can't deliver to, for example
+  }
+}
+const order = await mailman.bundleApprovals(drafts.map(d => d.mail_url)); // up to 500 letters
+const mailed = await mailman.approveOrder(order.approval_url, order.total_cents);
+console.log(mailed.approved, mailed.total_cents, mailed.order_url, notMailed);
+```
+
+`mailed.pieces` gives each letter's `warning`, such as an address USPS doesn't list, and you have 30 minutes to cancel that
+letter. Pass `{ hold_on_warning: true }` to `approveOrder` if doubtful letters should stop the order instead. Then nothing is
+paid, and `error.body.check_first` names each letter and says why: bundle the others and approve that order. With
+`error.code === "still_checking"` nothing is wrong. We are still checking addresses, so call it again after a minute.
+
 ## Mail the same PDF to everyone on a list
 
-One finished PDF, a list of names and addresses, one payment for up to 500 letters. A one-page letter is $1.49 each, with
-no minimum. `people` are the rows of your Excel or CSV list.
+One finished PDF, a list of names and addresses, one payment for up to 500 letters. A one-page letter is $1.49, or
+$1.25 each from 25 letters, with no minimum. `people` are the rows of your Excel or CSV list.
 
 ```js
 const notice = (await readFile("notice.pdf")).toString("base64");

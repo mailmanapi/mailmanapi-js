@@ -182,6 +182,22 @@ test("bundleApprovals sends every draft's link and returns one checkout page", a
   } finally { await srv.close(); }
 });
 
+test("approveOrder pays for the order it was given, and an order that needs a look says which letters", async () => {
+  let held = false;
+  const srv = await mockServer(() => held
+    ? { status: 409, body: { error: { code: "held_on_warning", message: "Nothing was charged.", fix: "Look first.", field: "hold_on_warning" }, check_first: [{ id: "mp_a", reference: "INV-1", message: "No such street." }] } }
+    : { body: { approved: 2, total_cents: 250, balance_cents: 750, cancel_until: null, order_url: "https://x/b", pieces: [] } });
+  try {
+    const mailman = new MailmanAPI({ baseUrl: srv.url, apiKey: "mm_test_x" });
+    assert.equal((await mailman.approveOrder(`${srv.url}/b?o=abc`, 250)).balance_cents, 750);
+    assert.equal(`${srv.requests[0].method} ${srv.requests[0].url}`, "POST /v1/approvals/bundle/approve");
+    assert.deepEqual(srv.requests[0].body, { approval_url: `${srv.url}/b?o=abc`, total_cents: 250 });
+    held = true;
+    await assert.rejects(mailman.approveOrder(`${srv.url}/b?o=abc`, 250, { hold_on_warning: true }), e => e.code === "held_on_warning" && e.body.check_first[0].reference === "INV-1");
+    assert.equal(srv.requests[1].body.hold_on_warning, true);
+  } finally { await srv.close(); }
+});
+
 test("cancel, listMail, getReceipt and verifyAddress hit the right paths, and a receipt that isn't ready is an API error", async () => {
   const pdf = Buffer.from("%PDF-1.7 receipt");
   const srv = await mockServer(r => {

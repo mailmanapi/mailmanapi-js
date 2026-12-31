@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MailmanAPIError, type ApiErrorBody } from "./errors.js";
-import type { AddressCheck, AddressCheckList, AddressRow, ApprovalBundle, CreateMailRequest, CreateNoticeInput, Notice, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
+import type { AddressCheck, AddressCheckList, AddressRow, ApprovalBundle, CreateMailRequest, CreateNoticeInput, MailedOrder, Notice, Mailpiece, MailPage, NewWebhook, PostalAddress, Products, Quote, QuoteRequest, SimulatedStep, TestKey, Webhook, WebhookDelivery, WebhookTest } from "./types.js";
 import { VERSION } from "./version.js";
 import type { BalanceEvent } from "./webhook.js";
 
@@ -177,6 +177,19 @@ export class MailmanAPI {
    *  Pass each draft's `approval_url` and send them the `approval_url` you get back. */
   bundleApprovals(approvalUrls: string[]): Promise<ApprovalBundle> {
     return this.request<ApprovalBundle>("POST", "/v1/approvals/bundle", { body: { approval_urls: approvalUrls } });
+  }
+
+  /**
+   * Mails every letter of an order and pays for all of them at once, from your prepaid balance (`POST /v1/approvals/bundle/approve`), with nobody
+   * clicking. Pass the `approval_url` and `total_cents` you got from `bundleApprovals`. It needs the live key that made the drafts, with sending
+   * without approval turned on; with a test key nothing is mailed or charged. All letters are paid for, or none. The same order is never paid
+   * twice, so repeat the call if it got no answer. With `hold_on_warning: true`, letters that need a look stop it (409 `held_on_warning`), and the
+   * error's `body.check_first` names them; 409 `still_checking` means addresses are still being checked, so call it again after `retryAfter` seconds.
+   * Without it, only an envelope that would show another street than the one you gave stops the order,
+   * and with `false` nothing does. Each paid piece's `warning` says what was doubtful.
+   */
+  approveOrder(approvalUrl: string, totalCents: number, options: { hold_on_warning?: boolean } = {}): Promise<MailedOrder> {
+    return this.request<MailedOrder>("POST", "/v1/approvals/bundle/approve", { body: { approval_url: approvalUrl, total_cents: totalCents, ...options } });
   }
 
   /** The USPS electronic return receipt as PDF bytes, for `certified_err` once `state` is `receipt_ready`. */
