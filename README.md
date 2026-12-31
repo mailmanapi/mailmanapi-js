@@ -2,11 +2,13 @@
 
 Send USPS Certified Mail with the signed return receipt, letters and postcards from a link, Node, the command line or an
 AI agent, through [MailmanAPI](https://mailmanapi.com). It prints your letter, puts it in an envelope with postage and mails it by USPS.
-One page by Certified Mail is $9.80, or $13.16 with an electronic return receipt. First-Class costs much less, and the form
-shows the exact price before you pay. No account needed. You pay by card, and you can cancel for 30 minutes.
+One page by Certified Mail is $9.80, or $13.16 with an electronic return receipt. One page by First-Class is $1.49, postage
+included, and the form shows the exact price before you pay. No account needed. You pay by card, and you can cancel for 30 minutes.
 
-Building it into something? [Test a whole letter](#test-a-letter-from-your-code-without-an-account) from your code first, free and
-without an account, then see [all of it](#in-code-the-command-line-or-an-ai-agent). In Python it's
+Building it into something? You or your AI agent can build the whole system and prove it with a test letter before anybody
+signs up: the test key needs no account, no email address and no card. When 25 or more First-Class letters go out in
+one order, one page is $1.25. No monthly fee. [Test a letter](#test-a-letter-from-your-code-without-an-account), then see
+[all of it](#in-code-the-command-line-or-an-ai-agent). In Python it's
 [`pip install mailmanapi-sdk`](https://pypi.org/project/mailmanapi-sdk/), then `import mailmanapi`.
 
 ## Test a letter from your code, without an account
@@ -182,7 +184,7 @@ cents. The full schema is at [mailmanapi.com/openapi.json](https://mailmanapi.co
 - `document: { docx_base64 }` mails a Word file as it looks in Word, with its letterhead, pictures and tables.
 - `document: { text, attachments: [{ pdf_base64 }] }` prints an invoice, a contract or a photo behind the letter.
 - One person can pay for up to 500 letters at once: `mailman.bundleApprovals(drafts.map(d => d.approval_url))` returns one
-  hosted checkout page for all of them.
+  hosted checkout page for all of them. From 25 letters of a kind in one order, each costs less.
 - To hear about each change, call `mailman.createWebhook(url)` once, or add your server's address under
   [Webhooks](https://mailmanapi.com/account/webhooks) in your account. Keep the `secret` it answers with, and check every
   request with `verifyWebhook`. It needs the raw body, so in Express:
