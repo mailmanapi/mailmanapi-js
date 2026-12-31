@@ -148,7 +148,7 @@ the letter you made, with the new ID in `data.replaced_by`. Send `allow_edits: f
 
 ## Let one person pay for many letters at once
 
-Make a draft for each letter, then put up to 100 of them on one hosted checkout page. One card payment covers them all.
+Make a draft for each letter, then put up to 500 of them on one hosted checkout page. One card payment covers them all.
 
 ```js
 const drafts = [];
@@ -342,6 +342,27 @@ const fromPdf = await mailman.createMail({
 });
 console.log(fromPdf.pages, fromPdf.approval_url);
 ```
+
+## Mail the same PDF to everyone on a list
+
+One finished PDF, a list of names and addresses, one payment for up to 500 letters. A one-page letter is $1.49 each, with
+no minimum. `people` are the rows of your Excel or CSV list.
+
+```js
+const notice = (await readFile("notice.pdf")).toString("base64");
+const letters = [];
+for (const person of people) {
+  letters.push(await mailman.createMail({
+    product: "letter", service: "first_class", from,
+    to: { name: person.name, line1: person.street, city: person.city, state: person.state, zip: person.zip },
+    document: { pdf_base64: notice },
+  }, { idempotencyKey: `february-notice-${person.id}` }));
+}
+const everyone = await mailman.bundleApprovals(letters.map(l => l.approval_url));
+console.log(everyone.approval_url, everyone.total_cents); // one page to check every letter and pay once
+```
+
+No code? Do the same in the browser: [mailmanapi.com/letters/list](https://mailmanapi.com/letters/list).
 
 ## Send a postcard
 
