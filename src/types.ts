@@ -2,7 +2,7 @@
 // Money is always integer US cents.
 
 export type Product = "letter" | "postcard";
-export type Service = "first_class" | "certified" | "certified_err" | "priority" | "priority_express";
+export type Service = "first_class" | "certified" | "certified_err" | "certified_green_card" | "certified_restricted" | "priority" | "priority_express";
 export type PostcardSize = "4x6" | "6x9" | "6x11";
 
 export type MailState =

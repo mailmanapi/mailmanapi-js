@@ -7,7 +7,7 @@ import { MailmanAPIError } from "./errors.js";
 import type { CreateMailRequest, MailDocument, Mailpiece, PostalAddress, Product, Quote, QuoteRequest, Service, SimulatedStep } from "./types.js";
 import { VERSION } from "./version.js";
 
-const SERVICES = ["first_class", "certified", "certified_err", "priority", "priority_express"];
+const SERVICES = ["first_class", "certified", "certified_err", "certified_green_card", "certified_restricted", "priority", "priority_express"];
 
 const STEPS = ["printed", "mailed", "in_transit", "delivery_attempted", "refused", "unclaimed", "address_problem", "recipient_moved", "delivered", "receipt_ready", "returned"];
 
