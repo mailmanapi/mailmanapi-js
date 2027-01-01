@@ -1,6 +1,6 @@
 {
   "name": "mailmanapi",
-  "version": "1.11.7",
+  "version": "1.11.8",
   "mcpName": "com.mailmanapi/mailmanapi",
   "description": "Send physical mail from an AI agent (MCP server), Node or the command line: letters, USPS Certified Mail with the return receipt as a PDF or green card, and postcards. No signup, account or API key: a person pays at a checkout link. Print and mail API with a free test key, pay per letter, no monthly fee. For Python: pip install mailmanapi-sdk.",
   "license": "MIT",
