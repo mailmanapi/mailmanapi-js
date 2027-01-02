@@ -15,6 +15,20 @@ const run = args => new Promise(resolve => {
   child.on("close", code => resolve({ code, err }));
 });
 
+test("send --design and --paper reach the API, and a quote knows the paper", async () => {
+  const srv = await mockServer(() => ({ status: 201, body: { id: "mp_x", state: "draft", approval_url: "https://x.test/a", mail_url: "https://x.test/m", quote: { total_cents: 299, line_items: [] }, total_cents: 299, line_items: [] } }));
+  const who = ["--to", "R. Okafor, 700 Poplar St, Macon, GA 31201", "--from", "Sam Rivera, 206 Washington St SW, Atlanta, GA 30334", "--base-url", srv.url];
+  const { err } = await run(["send", "--service", "first_class", "--text", "Dear R.,\n\nThank you.", "--design", "handwritten", "--paper", "ivory", ...who]);
+  assert.ok(srv.requests.length, err);
+  const sent = srv.requests.at(-1).body;
+  assert.equal((typeof sent === "string" ? JSON.parse(sent) : sent).document.design, "handwritten");
+  assert.deepEqual((typeof sent === "string" ? JSON.parse(sent) : sent).options, { paper: "ivory" });
+  await run(["quote", "--service", "first_class", "--pages", "2", "--paper", "premium", "--base-url", srv.url]);
+  const asked = srv.requests.at(-1).body;
+  assert.deepEqual((typeof asked === "string" ? JSON.parse(asked) : asked).options, { paper: "premium" });
+  srv.close?.();
+});
+
 test("send --file: a page of HTML goes as html, words as text, a PDF as a PDF", async () => {
   const srv = await mockServer(() => ({ status: 201, body: { id: "mp_x", state: "draft", approval_url: "https://x.test/a", mail_url: "https://x.test/m", quote: { total_cents: 167, line_items: [] } } }));
   const dir = mkdtempSync(join(tmpdir(), "mailmanapi-cli-"));

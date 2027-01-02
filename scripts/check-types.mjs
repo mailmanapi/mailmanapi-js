@@ -13,5 +13,12 @@ for (const [type, schema] of Object.entries(PAIRS)) {
   if (!Object.keys(props).length) { console.log(`${type}: no fields found in the API's ${schema}`); missing++; }
   if (gone.length) { console.log(`${type} lacks: ${gone.join(", ")}`); missing += gone.length; }
 }
+// What can be asked for inside a letter: only the outer fields were compared until 2027-01-01, and seven of these were missing.
+for (const [type, field] of [["MailOptions", "options"], ["MailDocument", "document"]]) {
+  const body = src.match(new RegExp(`export interface ${type}(?: extends \\w+)? \\{\\n([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
+  const ours = new Set([...(body + (type === "MailDocument" ? "\n" + src.match(/export interface DocumentSource \{\n([\s\S]*?)\n\}/)[1] : "")).matchAll(/^  (\w+)\??:/gm)].map(m => m[1]));
+  const gone = Object.keys(spec.components.schemas.CreateMail.properties[field].properties).filter(k => !ours.has(k));
+  if (gone.length) { console.log(`${type} lacks: ${gone.join(", ")}`); missing += gone.length; }
+}
 if (missing) process.exit(1);
 console.log("Every documented field has a type.");

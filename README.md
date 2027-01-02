@@ -121,7 +121,10 @@ the ones above are public buildings that pass the address check.
 
 `--file` takes a `.txt` letter body, or a Word file, `.html` or `.pdf` to mail as is (portrait US Letter, with any pictures
 and fonts inside the HTML). `--text "..."` works too. For text, write the letter from the greeting on; we add the date and both
-addresses.
+addresses. Add `--design handwritten` and the text prints in handwriting (`classic` sets it in book type). By First-Class
+within the U.S. it goes on heavy ivory paper with a real stamp.
+
+In code, a letter sent as text can also go on your letterhead: `document: { text, letterhead: { name, phone, web, logo_url } }`.
 
 Other commands:
 

@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { runBridge, DEFAULT_MCP_URL } from "./bridge.js";
 import { MailmanAPI } from "./client.js";
 import { MailmanAPIError } from "./errors.js";
-import type { CreateMailRequest, MailDocument, Mailpiece, PostalAddress, Product, Quote, QuoteRequest, Service, SimulatedStep } from "./types.js";
+import type { CreateMailRequest, LetterDesign, MailDocument, Mailpiece, PostalAddress, Product, Quote, QuoteRequest, Service, SimulatedStep } from "./types.js";
 import { VERSION } from "./version.js";
 
 const SERVICES = ["first_class", "certified", "certified_err", "certified_green_card", "certified_restricted", "priority", "priority_express"];
@@ -62,6 +62,7 @@ Lists each product and service with its starting price.`,
   --file F.pdf      A letter PDF to count the pages of
   --size S          Postcard size: 4x6, 6x9 or 6x11
   --color           Print the letter in color
+  --paper P         ivory or premium: heavier paper and a real stamp (First-Class)
   --duplex          Print the letter on both sides of the paper
   --json
 
@@ -87,6 +88,9 @@ mails nothing) and your own --idempotency-key, so running it again never mails i
   --front FILE         Postcard front: a PNG, JPEG or one-page PDF
   --size S             Postcard size: 4x6, 6x9 or 6x11 (postcard back: --text or --file)
   --color              Print the letter in color
+  --design D           A text letter in classic (book type), handwritten, handwritten_slanted
+                       or handwritten_ballpoint
+  --paper P            ivory or premium: heavier paper and a real stamp (First-Class)
   --duplex             Print the letter on both sides of the paper
   --notify-email E     Email the approval link to this person once the draft is ready
   --found-via TEXT     Who you are and how you found MailmanAPI (sent as found_via)
@@ -211,7 +215,7 @@ export async function main(argv: string[]): Promise<number> {
     options: {
       json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
       "base-url": { type: "string" }, service: { type: "string" }, product: { type: "string" },
-      pages: { type: "string" }, file: { type: "string" }, size: { type: "string" }, color: { type: "boolean" }, duplex: { type: "boolean" },
+      pages: { type: "string" }, file: { type: "string" }, size: { type: "string" }, color: { type: "boolean" }, duplex: { type: "boolean" }, design: { type: "string" }, paper: { type: "string" },
       to: { type: "string" }, from: { type: "string" }, text: { type: "string" }, front: { type: "string" },
       "notify-email": { type: "string" }, "found-via": { type: "string" }, "idempotency-key": { type: "string" },
       ref: { type: "string" }, token: { type: "string" }, "approval-hash": { type: "string" },
@@ -238,7 +242,7 @@ export async function main(argv: string[]): Promise<number> {
   const product = (values.product ?? "letter") as Product;
   const options = product === "postcard"
     ? (values.size ? { size: values.size as "4x6" } : undefined)
-    : (values.color || values.duplex ? { ...(values.color ? { color: true } : {}), ...(values.duplex ? { duplex: true } : {}) } : undefined);
+    : (values.color || values.duplex || values.paper ? { ...(values.color ? { color: true } : {}), ...(values.duplex ? { duplex: true } : {}), ...(values.paper ? { paper: values.paper as "ivory" } : {}) } : undefined);
   const needService = () => {
     if (!values.service) throw new UsageError(`--service is required: ${SERVICES.join(", ")}.`);
     return values.service as Service;
@@ -294,6 +298,7 @@ export async function main(argv: string[]): Promise<number> {
         product, service: needService(), ...(options ? { options } : {}),
         to: parseAddress(values.to, "--to"), from: parseAddress(values.from, "--from"), document,
       };
+      if (values.design) document.design = values.design as LetterDesign;
       if (values.attach) document.attachments = values.attach.map(file => ({ pdf_base64: readFileArg(file).toString("base64") }));
       if (values["send-date"]) req.send_date = values["send-date"];
       if (values["notify-email"]) req.notify_email = values["notify-email"];

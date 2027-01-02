@@ -20,11 +20,20 @@ export interface PostalAddress {
   zip: string;
 }
 
-/** Letters take `color` and `duplex`; postcards take only `size`, which they require. */
+/** How a letter sent as text looks: set like good stationery, or in one of three handwritings. */
+export type LetterDesign = "classic" | "handwritten" | "handwritten_slanted" | "handwritten_ballpoint";
+
+/** Everything but `size` is for letters. Postcards take only `size`, which they require. The quote shows what each one costs. */
 export interface MailOptions {
   color?: boolean;
   /** Print a First-Class or Certified letter on both sides of the paper. It never costs more than one side. */
   duplex?: boolean;
+  /** Nicer paper with a real postage stamp, for First-Class letters within the U.S. up to 5 sheets: heavy ivory (black print) or heavy bright white. */
+  paper?: "ivory" | "premium";
+  /** An envelope your reader can mail back: First-Class within the U.S., on one side, up to 5 pages. They add the stamp. */
+  return_envelope?: boolean;
+  /** Keep the letter flat in a large envelope instead of folding it: First-Class and Certified within the U.S. */
+  flat?: boolean;
   size?: PostcardSize;
 }
 
@@ -34,6 +43,32 @@ export interface DocumentSource {
   pdf_base64?: string;
   /** A public https link to the same file, fetched once when the draft is made. */
   pdf_url?: string;
+}
+
+/** Our drawings for the top of a letter. */
+export type LetterPicture = "rose" | "roses" | "iris" | "white-rose" | "birds" | "honeysuckle" | "sunflowers" | "snow";
+
+/** Our paintings for the front of a postcard. */
+export type PostcardPainting = "van-gogh-irises" | "redon-flowers" | "hokusai-wave" | "van-gogh-roses" | "morris-birds" | "monet-water-lilies" | "renoir-roses" | "hokusai-fuji" | "dutch-flowers" | "monet-sea" | "van-gogh-cypresses" | "monet-garden";
+
+/** What you leave out comes from the sender: the name, and the address lines. */
+export interface Letterhead {
+  saved?: true;
+  name?: string;
+  tagline?: string;
+  /** Up to three address lines. */
+  lines?: string[];
+  phone?: string;
+  email?: string;
+  web?: string;
+  /** Such as "#1a3a8f". */
+  color?: string;
+  logo_base64?: string;
+  logo_url?: string;
+  /** The look, `side` when you leave it out. */
+  layout?: "band" | "columns" | "signboard" | "side" | "seal" | "initial" | "panel" | "frame" | "bar" | "lines" | "center" | "foot";
+  /** The logo already shows the name, so it isn't printed a second time. */
+  logo_has_name?: boolean;
 }
 
 /** Letters use `text`, `html`, `docx_base64`, `pdf_base64` or `pdf_url`. Postcards use `front` (a picture or one-page PDF) and `back`. */
@@ -46,7 +81,15 @@ export interface MailDocument extends DocumentSource {
   docx_base64?: string;
   /** Up to 10 files to print behind a letter, in this order: PDFs or photos (JPEG, PNG, HEIC, WebP). They count as pages. */
   attachments?: ({ pdf_base64: string } | { pdf_url: string })[];
-  front?: DocumentSource;
+  /** Sets a letter sent as `text` in book type or in a handwriting. By First-Class within the U.S. it goes on heavy ivory paper with a real
+   *  stamp; by Certified or Priority it costs nothing more and prints on our regular paper. Left out, it is a plain business letter. */
+  design?: LetterDesign;
+  /** A drawing of ours or your own photo above a letter sent as `text`, printed in color on heavy white paper: one page, First-Class within the U.S. */
+  picture?: { art?: LetterPicture; photo_base64?: string; photo_url?: string; words?: string };
+  /** Your business letterhead over a letter sent as `text`. `{ saved: true }` uses the one saved in your account. */
+  letterhead?: Letterhead;
+  /** A postcard's front: a picture, a one-page PDF, or one of our paintings (`art`, with up to 40 characters of `words`). */
+  front?: DocumentSource & { art?: PostcardPainting; words?: string };
   back?: DocumentSource;
 }
 
@@ -177,6 +220,14 @@ export interface Mailpiece {
   return_address_warning?: { code: string; message: string };
   /** The pages have color and the letter prints in black and white. The message says what color would cost. */
   color_warning?: { code: string; message: string };
+  /** Present when the letter is set in a design, chosen in your request or by the person on its page. */
+  design?: LetterDesign;
+  /** What stands over the letter: one of our drawings, or "photo" for your own. */
+  picture?: LetterPicture | "photo";
+  /** Present when the letter prints on your letterhead. */
+  letterhead?: true;
+  /** The painting on a postcard's front, with the words printed on it. */
+  front?: { art: PostcardPainting; words?: string };
   timeline?: TimelineEvent[];
   /** Why USPS couldn't hand it over. Present from the day USPS says so, and once the piece is `returned`. `recipient_moved`: they moved and left no new address. */
   delivery_problem?: { code: "refused" | "unclaimed" | "address_problem" | "recipient_moved"; message: string; at: string };
